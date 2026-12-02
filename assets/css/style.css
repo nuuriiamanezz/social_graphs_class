@@ -511,3 +511,40 @@ table.stat-table td.num{ color:var(--cyan); font-variant-numeric: tabular-nums; 
 .nb-chip.M{ color:var(--cyan); border-color:rgba(0,229,255,.6); background:rgba(0,229,255,.07); }
 .nb-chip.U{ color:var(--text-dim); border-color:var(--border); }
 .nb-chip small{ opacity:.7; margin-left:4px; }
+
+/* ---------- interactive week 2 charts (ER baseline + friendship paradox) ---------- */
+.w2-legend{ justify-content:center; margin:14px 2px 4px; }
+.w2-bar{ transition:opacity .15s, filter .15s; }
+.w2-bar.hl{ filter:drop-shadow(0 0 5px currentColor); opacity:1; }
+.w2-col-hit{ fill:transparent; cursor:pointer; }
+.w2-annot{ font-family:'Poppins', sans-serif; font-size:10px; font-weight:700; pointer-events:none;
+  paint-order:stroke; stroke:var(--bg-panel); stroke-width:3px; stroke-linejoin:round; }
+.w2-region{ fill:var(--text-dim); font-family:'Poppins', sans-serif; font-size:11px; letter-spacing:1px;
+  text-transform:uppercase; opacity:.55; pointer-events:none; }
+.w2-rep{ transition:opacity .2s; pointer-events:none; }
+.w2-col.active .w2-rep{ opacity:.5; }
+.w2-col.active .w2-mean{ r:8; filter:drop-shadow(0 0 6px var(--hotpink)); }
+.w2-mean{ transition:r .15s; }
+.w2-graph-toolbar{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; }
+.w2-btn{
+  display:inline-flex; align-items:center; gap:6px; border:none; cursor:pointer;
+  background:linear-gradient(135deg, var(--hotpink), var(--magenta)); color:var(--text);
+  font-family:'Poppins', sans-serif; font-weight:700; font-size:.82rem;
+  padding:8px 18px; border-radius:999px; box-shadow:var(--shadow-pink);
+  transition:transform .15s ease, box-shadow .15s ease, opacity .15s;
+}
+.w2-btn:hover{ transform:translateY(-2px); box-shadow:0 0 30px rgba(255,46,156,.5); }
+.w2-btn:disabled{ opacity:.5; cursor:default; transform:none; }
+.w2-graph-readout{ color:var(--text-dim); font-size:.82rem; font-family:'Poppins', sans-serif; }
+.w2-graph-readout strong{ color:var(--cyan); }
+.w2-gradient{ width:120px; height:10px; border-radius:999px; display:inline-block;
+  background:linear-gradient(90deg, var(--cyan), var(--magenta), var(--hotpink)); }
+.w2-edge{ stroke:#7a4a86; stroke-width:1.6; opacity:.55; transition:opacity .15s, stroke .15s; }
+.w2-edge.small{ stroke:var(--text-dim); stroke-width:1; opacity:.25; }
+.w2-edge.hl{ stroke:var(--yellow); opacity:.9; }
+.w2-edge.dim{ opacity:.06; }
+.w2-node{ stroke:var(--bg); stroke-width:1; cursor:pointer; transition:opacity .15s; }
+.w2-node.hl{ stroke:var(--yellow); stroke-width:3; }
+.w2-node.dim{ opacity:.15; }
+.w2-seed-label{ fill:var(--yellow); font-family:'Poppins', sans-serif; font-weight:700; font-size:22px;
+  paint-order:stroke; stroke:var(--bg-panel); stroke-width:4px; stroke-linejoin:round; pointer-events:none; }

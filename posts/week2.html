@@ -74,7 +74,30 @@
     </p>
 
     <figure>
-      <img src="../assets/img/fig_er_degree_dist.png" alt="Two histograms of degree distributions for Erdos-Renyi random graphs with 5000 nodes: left panel at average degree 10 in hotpink with a Poisson overlay, right panel at average degree 100 in cyan with a Normal overlay, both showing a tight bump around the mean with a dashed yellow theoretical curve.">
+      <div class="degree-chart-card" id="erDegreeChart">
+        <p class="degree-chart-title">ER random graphs: a bump around ⟨k⟩, no hubs</p>
+        <div class="degree-chart-panels">
+          <div class="degree-panel">
+            <h5 style="color:var(--hotpink)" id="erTitle0">⟨k⟩ = 10 · Poisson</h5>
+            <svg class="degree-svg" id="erSvg0" viewBox="0 0 460 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Degree histogram of a 5000-node ER graph at average degree 10 with Poisson overlay, interactive"></svg>
+          </div>
+          <div class="degree-panel">
+            <h5 style="color:var(--cyan)" id="erTitle1">⟨k⟩ = 100 · Normal</h5>
+            <svg class="degree-svg" id="erSvg1" viewBox="0 0 460 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Degree histogram of a 5000-node ER graph at average degree 100 with Normal overlay, interactive"></svg>
+          </div>
+        </div>
+        <div class="legend-row w2-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:var(--hotpink);border-radius:2px"></span>simulated (5,000 nodes)</span>
+          <span class="legend-item"><span class="legend-dash" style="border-color:var(--yellow)"></span>theory × n</span>
+          <span class="legend-item"><span class="legend-dash" style="border-top-style:solid;border-color:var(--text)"></span>observed max degree</span>
+          <span class="legend-item"><span class="legend-dash" style="border-top-style:dotted;border-color:var(--yellow)"></span>expected max (n·P(K ≥ k) = 1)</span>
+        </div>
+        <p class="degree-chart-hint">Hover (or tap) a bar to compare the simulated count with what theory predicts.</p>
+        <div id="erTooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <noscript>
+        <img src="../assets/img/fig_er_degree_dist.png" alt="Two histograms of degree distributions for Erdos-Renyi random graphs with 5000 nodes: left panel at average degree 10 in hotpink with a Poisson overlay, right panel at average degree 100 in cyan with a Normal overlay, both showing a tight bump around the mean with a dashed yellow theoretical curve.">
+      </noscript>
       <figcaption>
         5,000-node ER graphs at ⟨k⟩=10 (left) and ⟨k⟩=100 (right). Both collapse onto their
         theoretical curve almost exactly — a tight bump around the mean, no long tail, and
@@ -83,7 +106,21 @@
     </figure>
 
     <figure>
-      <img src="../assets/img/fig_giant_component_transition.png" alt="Scatter plot with error bars showing the giant component fraction as a function of average degree, rising sharply from near zero to near one around average degree 1, overlaid with a dashed yellow theoretical curve and a cyan dashed vertical line marking the predicted transition at average degree 1.">
+      <div class="degree-chart-card" id="giantChart">
+        <p class="degree-chart-title">The giant-component phase transition</p>
+        <svg class="centrality-svg" id="giantSvg" viewBox="0 0 820 480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Giant component fraction versus average degree, simulated vs theory, interactive"></svg>
+        <div class="legend-row w2-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:var(--hotpink)"></span>simulated mean ± std (1,000 nodes)</span>
+          <span class="legend-item"><span class="legend-dot" style="background:rgba(255,46,156,.35)"></span>each of the 20 runs</span>
+          <span class="legend-item"><span class="legend-dash" style="border-color:var(--yellow)"></span><span>theory: S = 1 − e<sup>−cS</sup></span></span>
+          <span class="legend-item"><span class="legend-dash" style="border-color:var(--cyan)"></span>⟨k⟩ = 1 (predicted transition)</span>
+        </div>
+        <p class="degree-chart-hint">Move along the curve: each ⟨k⟩ fans out into its 20 individual runs, with the exact numbers on hover.</p>
+        <div id="giantTooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <noscript>
+        <img src="../assets/img/fig_giant_component_transition.png" alt="Scatter plot with error bars showing the giant component fraction as a function of average degree, rising sharply from near zero to near one around average degree 1, overlaid with a dashed yellow theoretical curve and a cyan dashed vertical line marking the predicted transition at average degree 1.">
+      </noscript>
       <figcaption>
         1,000-node ER graphs, 20 repeats per ⟨k⟩. Below ⟨k⟩ = 1 the giant component stays
         near zero; above it, it takes off — and the simulated points sit almost exactly on
@@ -92,7 +129,22 @@
     </figure>
 
     <figure>
-      <img src="../assets/img/fig_near_transition_viz.png" alt="Network diagram of a 200-node random graph at average degree 1.5, drawn near the phase transition. The giant component of 109 nodes is highlighted with a cyan-to-magenta-to-hotpink color gradient showing distance from a seed node, while the remaining nodes scattered outside it are shown as small dim grey dots.">
+      <div class="explore-graph-card community-graph-card" id="nearCard">
+        <div class="w2-graph-toolbar">
+          <button type="button" class="w2-btn" id="nearPlay">▶ Watch it spread from the seed</button>
+          <span class="w2-graph-readout" id="nearReadout"></span>
+        </div>
+        <svg class="community-graph-svg" id="nearSvg" viewBox="-560 -560 1120 1120" preserveAspectRatio="xMidYMid meet" role="img" aria-label="200-node random graph near the phase transition, giant component colored by distance from a seed node, interactive"></svg>
+        <div id="nearTooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <div class="legend-row w2-legend" id="nearLegend"></div>
+      <p class="degree-chart-hint">
+        Drag to pan, scroll to zoom, hover any node to light up the component it belongs to &mdash;
+        or press play to watch the giant component fill in one hop at a time.
+      </p>
+      <noscript>
+        <img src="../assets/img/fig_near_transition_viz.png" alt="Network diagram of a 200-node random graph at average degree 1.5, drawn near the phase transition. The giant component of 109 nodes is highlighted with a cyan-to-magenta-to-hotpink color gradient showing distance from a seed node, while the remaining nodes scattered outside it are shown as small dim grey dots.">
+      </noscript>
       <figcaption>
         n = 200, ⟨k⟩ = 1.5 — right at the transition. The giant component (109 of 200
         nodes, colored cyan → magenta → hotpink by distance from a seed node) is barely
@@ -195,6 +247,362 @@
   <a class="back-link" href="../index.html">&larr; Back to all posts</a>
 
 </main>
+
+<script>
+(function () {
+  const erSvgEls = [document.getElementById("erSvg0"), document.getElementById("erSvg1")].filter(Boolean);
+  const giantSvgEl = document.getElementById("giantSvg");
+  const nearSvgEl = document.getElementById("nearSvg");
+  if (!erSvgEls.length && !giantSvgEl && !nearSvgEl) return;
+
+  const C = { pink: "#ff2e9c", magenta: "#c400ff", cyan: "#00e5ff", yellow: "#ffe14d",
+              text: "#fdf1fb", dim: "#cba8c9", muted: "#6b5a74" };
+
+  function fallback(cardId, imgSrc, imgAlt) {
+    const card = document.getElementById(cardId);
+    if (!card) return;
+    card.innerHTML =
+      "<p style='color:var(--text-dim);font-size:.85rem;margin:0 0 12px;'>" +
+      "Couldn't load the interactive chart &mdash; showing the static version instead.</p>" +
+      "<img src='" + imgSrc + "' style='max-width:100%;border-radius:14px;border:1px solid var(--border);' alt='" + imgAlt + "'>";
+  }
+
+  // one tooltip helper per card: bold headline + dim lines underneath
+  function makeTip(cardId, tipId) {
+    const card = document.getElementById(cardId);
+    const tooltip = document.getElementById(tipId);
+    function move(ev) {
+      const rect = card.getBoundingClientRect();
+      const left = ev.clientX - rect.left + 14;
+      // flip to the left of the cursor near the right edge so it never overflows the card
+      const flip = left + tooltip.offsetWidth > rect.width - 6;
+      tooltip.style.left = (flip ? ev.clientX - rect.left - tooltip.offsetWidth - 14 : left) + "px";
+      tooltip.style.top = (ev.clientY - rect.top + 10) + "px";
+    }
+    function show(ev, headline, lines) {
+      tooltip.hidden = false;
+      tooltip.innerHTML = "";
+      const strong = document.createElement("strong");
+      strong.textContent = headline;
+      tooltip.appendChild(strong);
+      lines.forEach(line => {
+        tooltip.appendChild(document.createElement("br"));
+        const span = document.createElement("span");
+        span.style.color = line.color || "var(--text-dim)";
+        span.textContent = line.text || line;
+        tooltip.appendChild(span);
+      });
+      move(ev);
+    }
+    return { show, move, hide: () => { tooltip.hidden = true; } };
+  }
+
+  fetch("../assets/data/week2_data.json").then(r => r.json())
+    .then(w2 => {
+      if (erSvgEls.length) initErDegree(w2.er_degree);
+      if (giantSvgEl) initGiant(w2.giant);
+      if (nearSvgEl) initNear(w2.near);
+    })
+    .catch(err => {
+      console.error(err);
+      if (erSvgEls.length) fallback("erDegreeChart", "../assets/img/fig_er_degree_dist.png",
+        "Degree histograms of two 5000-node ER random graphs with theoretical overlays.");
+      if (giantSvgEl) fallback("giantChart", "../assets/img/fig_giant_component_transition.png",
+        "Giant component fraction versus average degree, simulated vs theory.");
+      if (nearSvgEl) fallback("nearCard", "../assets/img/fig_near_transition_viz.png",
+        "A 200-node random graph near the phase transition, giant component colored by distance from a seed node.");
+    });
+
+  // ---------- ER degree histograms vs Poisson / Normal ----------
+  function initErDegree(panels) {
+    const tip = makeTip("erDegreeChart", "erTooltip");
+    const COLORS = [C.pink, C.cyan];
+    const VBW = 460, VBH = 380;
+    const MARGIN = { top: 30, right: 16, bottom: 42, left: 48 };
+    const PW = VBW - MARGIN.left - MARGIN.right;
+    const PH = VBH - MARGIN.top - MARGIN.bottom;
+
+    // theory at an integer k, so the tooltip can put both numbers side by side
+    function lgamma1(k) { let s = 0; for (let i = 2; i <= k; i++) s += Math.log(i); return s; }
+    function theoryAt(p, k) {
+      if (p.kind === "poisson") return p.n * Math.exp(k * Math.log(p.k) - p.k - lgamma1(k));
+      const sd = Math.sqrt(p.k);
+      return p.n * Math.exp(-0.5 * ((k - p.k) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI));
+    }
+
+    panels.forEach((p, i) => {
+      const color = COLORS[i];
+      document.getElementById("erTitle" + i).textContent =
+        `⟨k⟩ = ${p.k}: observed max ${p.obs_max}, theory ≈ ${Math.round(p.theory_max)}`;
+
+      const svg = d3.select(erSvgEls[i]);
+      const g = svg.append("g").attr("transform", `translate(${MARGIN.left},${MARGIN.top})`);
+      const allK = p.hist.map(d => d[0]).concat(p.theory.map(d => d[0]));
+      const x = d3.scaleLinear().domain([d3.min(allK) - 1, d3.max(allK) + 1]).range([0, PW]);
+      const yMax = Math.max(d3.max(p.hist, d => d[1]), d3.max(p.theory, d => d[1])) * 1.1;
+      const y = d3.scaleLinear().domain([0, yMax]).range([PH, 0]);
+
+      g.append("g").attr("class", "degree-axis").attr("transform", `translate(0,${PH})`)
+        .call(d3.axisBottom(x).ticks(7).tickSizeOuter(0));
+      g.append("g").attr("class", "degree-axis").call(d3.axisLeft(y).ticks(6).tickSizeOuter(0));
+      g.append("text").attr("class", "degree-axislabel").attr("x", PW / 2).attr("y", PH + 34)
+        .attr("text-anchor", "middle").text("degree k");
+      g.append("text").attr("class", "degree-axislabel").attr("transform", "rotate(-90)")
+        .attr("x", -PH / 2).attr("y", -38).attr("text-anchor", "middle").text("# nodes");
+
+      const bw = Math.max(1, x(1) - x(0) - 0.6);
+      const bars = g.append("g").selectAll("rect").data(p.hist).join("rect")
+        .attr("class", "w2-bar")
+        .attr("x", d => x(d[0]) - bw / 2).attr("width", bw)
+        .attr("y", d => y(d[1])).attr("height", d => PH - y(d[1]))
+        .attr("fill", color).attr("opacity", 0.85).style("color", color);
+
+      g.append("path").datum(p.theory).attr("class", "powerlaw-fit-line").attr("stroke", C.yellow)
+        .attr("d", d3.line().x(d => x(d[0])).y(d => y(d[1])).curve(d3.curveMonotoneX));
+
+      // observed max (solid) vs. extreme-value expectation (dotted yellow)
+      const xObs = x(p.obs_max), xTh = x(p.theory_max);
+      g.append("line").attr("x1", xObs).attr("x2", xObs).attr("y1", -6).attr("y2", PH)
+        .attr("stroke", C.text).attr("stroke-width", 1.4).attr("opacity", 0.8);
+      // near the right edge the observed-max label flips left and moves up a line,
+      // so it neither clips nor collides with the "expect" label beside it
+      const obsNearEdge = xObs + 50 > PW;
+      g.append("text").attr("class", "w2-annot").attr("x", obsNearEdge ? xObs - 4 : xObs + 4)
+        .attr("y", obsNearEdge ? -21 : -10).attr("fill", C.text)
+        .attr("text-anchor", obsNearEdge ? "end" : "start").text(`max ${p.obs_max}`);
+      g.append("line").attr("x1", xTh).attr("x2", xTh).attr("y1", -6).attr("y2", PH)
+        .attr("stroke", C.yellow).attr("stroke-width", 1.4).attr("stroke-dasharray", "2 3");
+      g.append("text").attr("class", "w2-annot").attr("x", xTh - 4).attr("y", -10).attr("fill", C.yellow)
+        .attr("text-anchor", "end").text(`expect ≈${Math.round(p.theory_max)}`);
+
+      // the ⟨k⟩=10 panel is the one closest to Marvel's own ⟨k⟩ ≈ 9.5
+      if (p.k === 10) {
+        g.append("text").attr("class", "w2-annot").attr("x", PW).attr("y", PH * 0.38)
+          .attr("text-anchor", "end").attr("fill", C.pink).text("Spider-Man is at k = 106 →");
+        g.append("text").attr("class", "w2-annot").attr("x", PW).attr("y", PH * 0.38 + 14)
+          .attr("text-anchor", "end").attr("fill", C.dim).style("font-weight", 400)
+          .text("(Marvel's ⟨k⟩ ≈ 9.5 — same ballpark)");
+      }
+
+      // full-height hover columns, so thin bars are easy to hit
+      g.append("g").selectAll("rect").data(p.hist).join("rect")
+        .attr("class", "w2-col-hit")
+        .attr("x", d => x(d[0] - 0.5)).attr("width", x(1) - x(0))
+        .attr("y", 0).attr("height", PH)
+        .on("mouseenter click", (ev, d) => {
+          bars.classed("hl", b => b === d).attr("opacity", b => (b === d ? 1 : 0.45));
+          const th = theoryAt(p, d[0]);
+          const diff = d[1] - th;
+          tip.show(ev, `k = ${d[0]}`, [
+            { text: `simulated: ${d[1].toLocaleString()} nodes (${(100 * d[1] / p.n).toFixed(1)}%)`, color },
+            { text: `${p.kind === "poisson" ? "Poisson" : "Normal"} predicts: ${th.toFixed(1)}`, color: C.yellow },
+            `difference: ${diff >= 0 ? "+" : "−"}${Math.abs(diff).toFixed(1)}`,
+          ]);
+        })
+        .on("mousemove", tip.move)
+        .on("mouseleave", () => { bars.classed("hl", false).attr("opacity", 0.85); tip.hide(); });
+    });
+  }
+
+  // ---------- giant-component phase transition ----------
+  function initGiant(data) {
+    const tip = makeTip("giantChart", "giantTooltip");
+    const VBW = 820, VBH = 480;
+    const MARGIN = { top: 24, right: 24, bottom: 50, left: 64 };
+    const PW = VBW - MARGIN.left - MARGIN.right;
+    const PH = VBH - MARGIN.top - MARGIN.bottom;
+
+    const svg = d3.select(giantSvgEl);
+    const g = svg.append("g").attr("transform", `translate(${MARGIN.left},${MARGIN.top})`);
+    const x = d3.scaleLinear().domain([0, 4.2]).range([0, PW]);
+    const y = d3.scaleLinear().domain([0, 1.04]).range([PH, 0]);
+
+    g.append("g").attr("class", "degree-axis").attr("transform", `translate(0,${PH})`)
+      .call(d3.axisBottom(x).ticks(8).tickSizeOuter(0));
+    g.append("g").attr("class", "degree-axis").call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(".0%")).tickSizeOuter(0));
+    g.append("text").attr("class", "degree-axislabel").attr("x", PW / 2).attr("y", PH + 40)
+      .attr("text-anchor", "middle").text("average degree ⟨k⟩ = c");
+    g.append("text").attr("class", "degree-axislabel").attr("transform", "rotate(-90)")
+      .attr("x", -PH / 2).attr("y", -48).attr("text-anchor", "middle").text("giant component fraction S");
+
+    // regime labels either side of the threshold
+    g.append("text").attr("class", "w2-region").attr("x", x(0.55)).attr("y", y(0.72))
+      .attr("text-anchor", "middle").text("subcritical");
+    g.append("text").attr("class", "w2-region").attr("x", x(0.55)).attr("y", y(0.72) + 15)
+      .attr("text-anchor", "middle").style("text-transform", "none").text("only small clusters");
+    g.append("text").attr("class", "w2-region").attr("x", x(2.9)).attr("y", y(0.45))
+      .attr("text-anchor", "middle").text("supercritical");
+    g.append("text").attr("class", "w2-region").attr("x", x(2.9)).attr("y", y(0.45) + 15)
+      .attr("text-anchor", "middle").style("text-transform", "none").text("one cluster takes over");
+
+    g.append("line").attr("x1", x(1)).attr("x2", x(1)).attr("y1", 0).attr("y2", PH)
+      .attr("stroke", C.cyan).attr("stroke-width", 1.6).attr("stroke-dasharray", "6 4");
+    g.append("text").attr("class", "w2-annot").attr("x", x(1) + 6).attr("y", 10)
+      .attr("fill", C.cyan).text("⟨k⟩ = 1");
+
+    g.append("path").datum(data.theory).attr("class", "powerlaw-fit-line").attr("stroke", C.yellow)
+      .attr("d", d3.line().x(d => x(d[0])).y(d => y(d[1])));
+
+    const step = x(data.points[1].c) - x(data.points[0].c);
+    const cols = g.append("g").selectAll("g").data(data.points).join("g")
+      .attr("class", "w2-col").attr("transform", d => `translate(${x(d.c)},0)`);
+
+    cols.append("line").attr("y1", d => y(Math.max(0, d.mean - d.std))).attr("y2", d => y(Math.min(1, d.mean + d.std)))
+      .attr("stroke", C.pink).attr("stroke-width", 1.6);
+    [-1, 1].forEach(sgn => cols.append("line").attr("x1", -4).attr("x2", 4)
+      .attr("y1", d => y(Math.min(1, Math.max(0, d.mean + sgn * d.std))))
+      .attr("y2", d => y(Math.min(1, Math.max(0, d.mean + sgn * d.std))))
+      .attr("stroke", C.pink).attr("stroke-width", 1.6));
+    // the 20 individual runs, spread sideways so they don't stack on one pixel
+    cols.each(function (d) {
+      const n = d.reps.length;
+      d3.select(this).selectAll("circle.w2-rep").data(d.reps).join("circle")
+        .attr("class", "w2-rep").attr("r", 3).attr("fill", C.pink).attr("opacity", 0)
+        .attr("cx", (_, i) => (i - (n - 1) / 2) * (step * 0.7 / n))
+        .attr("cy", v => y(v));
+    });
+    cols.append("circle").attr("class", "w2-mean").attr("r", 6).attr("cy", d => y(d.mean))
+      .attr("fill", C.pink).attr("stroke", "#1c0722").attr("stroke-width", 2);
+
+    cols.append("rect").attr("class", "w2-col-hit")
+      .attr("x", -step / 2).attr("width", step).attr("y", 0).attr("height", PH)
+      .on("mouseenter click", function (ev, d) {
+        cols.classed("active", false);
+        d3.select(this.parentNode).classed("active", true);
+        const lo = d3.min(d.reps), hi = d3.max(d.reps);
+        const lines = [
+          { text: `simulated S = ${d.mean.toFixed(3)} ± ${d.std.toFixed(3)}`, color: C.pink },
+          { text: `theory S = ${d.theory.toFixed(3)}`, color: C.yellow },
+          `${data.reps} runs ranged ${lo.toFixed(3)} – ${hi.toFixed(3)}`,
+        ];
+        lines.push(d.c < 1
+          ? `below threshold: biggest cluster ≈ ${Math.round(d.mean * data.n)} of ${data.n} nodes`
+          : `≈ ${Math.round(d.mean * data.n)} of ${data.n} nodes in one connected piece`);
+        tip.show(ev, `⟨k⟩ = ${d.c.toFixed(2)}`, lines);
+      })
+      .on("mousemove", tip.move)
+      .on("mouseleave", function () { cols.classed("active", false); tip.hide(); });
+  }
+
+  // ---------- near-transition network, colored by distance from seed ----------
+  function initNear(data) {
+    const tip = makeTip("nearCard", "nearTooltip");
+    const SCALE = 500;
+    const sx = v => v * SCALE, sy = v => -v * SCALE;
+    const grad = d3.interpolateRgbBasis([C.cyan, C.magenta, C.pink]);
+    const colorFor = n => (n.dist === null ? C.dim : grad(n.dist / data.max_dist));
+    const byId = new Map(data.nodes.map(n => [n.id, n]));
+    const nSmall = data.n_comp - 1;
+    const nIsolated = data.comp_sizes.filter(s => s === 1).length;
+
+    const svg = d3.select(nearSvgEl);
+    const g = svg.append("g");
+    const edgeLayer = g.append("g"), nodeLayer = g.append("g"), labelLayer = g.append("g");
+    svg.call(d3.zoom().scaleExtent([0.5, 8]).on("zoom", ev => g.attr("transform", ev.transform)));
+
+    const edges = edgeLayer.selectAll("line").data(data.edges).join("line")
+      .attr("class", e => "w2-edge" + (byId.get(e[0]).comp === 0 ? "" : " small"))
+      .attr("x1", e => sx(byId.get(e[0]).x)).attr("y1", e => sy(byId.get(e[0]).y))
+      .attr("x2", e => sx(byId.get(e[1]).x)).attr("y2", e => sy(byId.get(e[1]).y));
+
+    const radius = n => (n.comp === 0 ? 8 + Math.sqrt(n.deg) * 1.6 : 6);
+    const nodes = nodeLayer.selectAll("circle").data(data.nodes, d => d.id).join("circle")
+      .attr("class", "w2-node")
+      .attr("cx", d => sx(d.x)).attr("cy", d => sy(d.y))
+      .attr("r", radius)
+      .attr("fill", colorFor)
+      .attr("fill-opacity", d => (d.comp === 0 ? 1 : 0.45))
+      .on("mouseenter", (ev, d) => { if (!playing) { highlightComp(d.comp); showNodeTip(ev, d); } })
+      .on("mousemove", tip.move)
+      .on("mouseleave", () => { tip.hide(); if (!playing) clearHl(); })
+      .on("click", (ev, d) => { ev.stopPropagation(); if (!playing) { highlightComp(d.comp); showNodeTip(ev, d); } });
+    svg.on("click", () => { if (!playing) clearHl(); tip.hide(); });
+
+    const seed = byId.get(data.seed);
+    labelLayer.append("circle").attr("cx", sx(seed.x)).attr("cy", sy(seed.y)).attr("r", radius(seed) + 6)
+      .attr("fill", "none").attr("stroke", C.yellow).attr("stroke-width", 3).style("pointer-events", "none");
+    labelLayer.append("text").attr("class", "w2-seed-label")
+      .attr("x", sx(seed.x)).attr("y", sy(seed.y) - radius(seed) - 14).attr("text-anchor", "middle").text("seed");
+
+    const readout = document.getElementById("nearReadout");
+    const defaultReadout = () => {
+      readout.innerHTML = `giant component: <strong>${data.giant} of ${data.n}</strong> nodes ` +
+        `(${(100 * data.giant / data.n).toFixed(1)}%) · ${nSmall} other components`;
+    };
+    defaultReadout();
+
+    document.getElementById("nearLegend").innerHTML =
+      `<span class="legend-item"><span class="legend-dot" style="background:${C.cyan}"></span>seed</span>` +
+      `<span class="legend-item"><span class="w2-gradient"></span>0 → ${data.max_dist} hops from the seed (giant component)</span>` +
+      `<span class="legend-item"><span class="legend-dot" style="background:${C.dim};opacity:.5"></span>` +
+      `outside the giant: ${nSmall} small components, ${nIsolated} of them single isolated nodes</span>`;
+
+    function highlightComp(comp) {
+      nodes.classed("hl", n => n.comp === comp).classed("dim", n => n.comp !== comp);
+      edges.classed("hl", e => byId.get(e[0]).comp === comp).classed("dim", e => byId.get(e[0]).comp !== comp);
+    }
+    function clearHl() {
+      nodes.classed("hl", false).classed("dim", false);
+      edges.classed("hl", false).classed("dim", false);
+    }
+    function showNodeTip(ev, d) {
+      if (d.comp === 0) {
+        tip.show(ev, d.id === data.seed ? `node ${d.id} · the seed` : `node ${d.id}`, [
+          `degree ${d.deg}`,
+          { text: `in the giant component (${data.giant} nodes)`, color: colorFor(d) },
+          d.id === data.seed ? `the best-connected node in the giant component` :
+            `${d.dist} hop${d.dist === 1 ? "" : "s"} from the seed`,
+        ]);
+      } else if (d.csize === 1) {
+        tip.show(ev, `node ${d.id}`, ["degree 0 — completely isolated", `one of ${nIsolated} loners in this graph`]);
+      } else {
+        tip.show(ev, `node ${d.id}`, [`degree ${d.deg}`,
+          `a small component of ${d.csize} nodes`, `one of ${nSmall} pieces left outside the giant`]);
+      }
+    }
+
+    // ▶ reveal the giant component one BFS layer at a time
+    let playing = false;
+    const btn = document.getElementById("nearPlay");
+    btn.addEventListener("click", () => {
+      if (playing) return;
+      playing = true;
+      btn.disabled = true;
+      tip.hide();
+      clearHl();
+      nodes.filter(n => n.comp === 0).attr("fill", "#3a1f3f");
+      edges.filter(e => byId.get(e[0]).comp === 0).classed("dim", true);
+      let hop = 0;
+      const total = data.giant;
+      const tick = () => {
+        const reached = data.nodes.filter(n => n.dist !== null && n.dist <= hop).length;
+        readout.innerHTML = `hop <strong>${hop}</strong>: ${reached} of ${total} giant-component nodes reached`;
+        nodes.filter(n => n.dist === hop)
+          .attr("fill", colorFor)
+          .attr("r", n => radius(n) + 6)
+          .transition().duration(300).attr("r", radius);
+        edges.filter(e => {
+          const a = byId.get(e[0]).dist, b = byId.get(e[1]).dist;
+          return a !== null && b !== null && Math.max(a, b) === hop;
+        }).classed("dim", false);
+        hop += 1;
+        if (hop <= data.max_dist) {
+          setTimeout(tick, 380);
+        } else {
+          setTimeout(() => {
+            playing = false;
+            btn.disabled = false;
+            btn.textContent = "↻ Replay the spread";
+            defaultReadout();
+          }, 900);
+        }
+      };
+      tick();
+    });
+  }
+})();
+</script>
+
 
 <footer>
   <div class="wrap">
