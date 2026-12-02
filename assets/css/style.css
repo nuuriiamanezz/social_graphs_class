@@ -556,3 +556,18 @@ table.stat-table td.num{ color:var(--cyan); font-variant-numeric: tabular-nums; 
 .null-dot.on{ stroke:var(--text); stroke-width:2.5px; filter:drop-shadow(0 0 5px currentColor); }
 .null-chip{ cursor:pointer; }
 .null-chip.active{ color:var(--yellow); }
+
+/* ---------- interactive homophily + clique-loyalty charts (week 3) ---------- */
+.mix-bar{ cursor:pointer; transition:opacity .15s; }
+.mix-bar:hover{ opacity:.75; }
+.k-btn{
+  background:var(--bg-panel-2); color:var(--text-dim); border:1px solid var(--border); border-radius:999px;
+  padding:5px 13px; font-family:'Poppins', sans-serif; font-size:.8rem; cursor:pointer; transition:all .15s;
+}
+.k-btn:hover{ border-color:var(--hotpink); color:var(--hotpink); }
+.k-btn.active{ background:linear-gradient(135deg, var(--hotpink), var(--magenta)); color:var(--text); border-color:transparent; box-shadow:var(--shadow-pink); }
+.clique-chip{
+  font-size:.76rem; padding:2px 9px; border-radius:999px; line-height:1.5;
+  color:var(--c); border:1px solid var(--c); background:color-mix(in srgb, var(--c) 12%, transparent);
+}
+#cliqueCards{ margin:6px 0 10px; }

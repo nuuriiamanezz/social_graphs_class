@@ -168,7 +168,22 @@
     </p>
 
     <figure>
+      <div class="degree-chart-card" id="mixChart">
+        <p class="degree-chart-title">Same-team linking: real network vs. 1,000 label shuffles</p>
+        <svg class="centrality-svg" id="mixSvg" viewBox="0 0 820 400" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Distribution of the same-community edge fraction across 1000 label shuffles against the real network's 53.6 percent, interactive"></svg>
+        <p class="degree-chart-hint">Hover (or tap) a bar for how many shuffles landed there, or the pink line for the real network.</p>
+        <p class="degree-chart-title" style="margin-top:22px">Team by team: share of each team's links that stay inside the team</p>
+        <svg class="centrality-svg" id="mixTeamSvg" viewBox="0 0 820 330" preserveAspectRatio="xMidYMid meet" role="img" aria-label="For each team, the share of its edges that stay inside the team, observed versus label-shuffled, interactive"></svg>
+        <div class="legend-row w2-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:var(--hotpink);border-radius:2px"></span>real network</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#6b5a74;border-radius:2px"></span>shuffled labels (mean ± std)</span>
+        </div>
+        <p class="degree-chart-hint">Hover (or tap) a team for its numbers and best-known members.</p>
+        <div id="mixTooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <noscript>
       <img src="../assets/img/fig_mixing_homophily.png" alt="Histogram of the same-community edge fraction across 1000 label-shuffled versions of the network, tightly clustered around 0.12, with the real network's observed fraction of 0.536 marked far to the right with a dashed pink line.">
+      </noscript>
       <figcaption>
         1,000 shuffles of which team-label goes on which character, network topology
         held fixed. None of them get anywhere near the real network's 53.6% same-team
@@ -191,10 +206,22 @@
     </p>
 
     <figure>
+      <div class="degree-chart-card" id="cliqueChart">
+        <p class="degree-chart-title">Clique loyalty: same-team pairs inside cliques, real vs. 1,000 label shuffles</p>
+        <div class="nb-controls" id="cliqueKs"><label>Minimum clique size</label></div>
+        <svg class="centrality-svg" id="cliqueSvg" viewBox="0 0 820 400" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Distribution of the same-community pair fraction inside cliques across 1000 label shuffles against the real network, for a chosen minimum clique size, interactive"></svg>
+        <p class="degree-chart-hint" id="cliqueSummary"></p>
+        <div class="nb-cols" id="cliqueCards"></div>
+        <p class="degree-chart-hint">Pick a minimum clique size and watch the real network's line move; hover (or tap) a bar or the pink line for exact numbers.</p>
+        <div id="cliqueTooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <noscript>
       <img src="../assets/img/fig_clique_homophily.png" alt="Histogram of the fraction of same-community character pairs inside cliques of size four or larger, across 1000 label shuffles, clustered around 0.12, with the real network's observed fraction of 0.502 marked far to the right with a dashed pink line.">
+      </noscript>
       <figcaption>
         Same test as the mixing chart, but restricted to pairs inside cliques of size
-        ≥4. The gap is even starker at this fully-connected, local scale.
+        ≥4 (the default above). The gap is even starker at this fully-connected, local
+        scale &mdash; and it keeps growing as the cliques get bigger.
       </figcaption>
     </figure>
 
@@ -457,6 +484,222 @@
     summary.appendChild(document.createTextNode(
       ` The right-hand bump (#${d3.min(spideyRanks)}–#${d3.max(spideyRanks)}) is the ${nS} runs where Scorpio happened to land next to Spider-Man; ` +
       `even the ${nBoth} that also gave it Wolverine stay behind, because the rest of the network got scrambled too.`));
+  }
+})();
+</script>
+
+<script>
+// Homophily + clique loyalty (data from export_week3_mixing.py, same seed and shuffle order as week3.ipynb)
+(function () {
+  const mixCard = document.getElementById("mixChart");
+  const cliqueCard = document.getElementById("cliqueChart");
+  if (!mixCard && !cliqueCard) return;
+  if (!window.d3 || !window.WC) {
+    if (mixCard) mixCard.innerHTML = "<img src='../assets/img/fig_mixing_homophily.png' style='max-width:100%;border-radius:14px;' alt='Same-community homophily, real vs. label-shuffled null.'>";
+    if (cliqueCard) cliqueCard.innerHTML = "<img src='../assets/img/fig_clique_homophily.png' style='max-width:100%;border-radius:14px;' alt='Clique loyalty, real vs. label-shuffled null.'>";
+    return;
+  }
+  const C = WC.COLORS;
+  const NULL_GREY = "#6b5a74";
+  // same community colors as the week 1 network + Explore page
+  const TEAM_COLOR = { c0: "#ff2e9c", c1: "#00e5ff", c2: "#ffe14d", c3: "#7dff9e", c4: "#ff5f5f",
+                       c5: "#8f7bff", c6: "#ff8a3d", c7: "#4dd0e1", morituri: "#e8d9f0" };
+  const pct = (v, d = 1) => (100 * v).toFixed(d) + "%";
+
+  fetch("../assets/data/week3_mixing.json").then(r => r.json()).then(data => {
+    const tagOf = new Map(data.mixing.teams.map(t => [t.team, t.tag]));
+    if (mixCard) initMix(data.mixing);
+    if (cliqueCard) initCliques(data.cliques, tagOf);
+  }).catch(err => {
+    console.error(err);
+    if (mixCard) WC.fallback(mixCard, "../assets/img/fig_mixing_homophily.png", "Same-community homophily, real vs. label-shuffled null.");
+    if (cliqueCard) WC.fallback(cliqueCard, "../assets/img/fig_clique_homophily.png", "Clique loyalty, real vs. label-shuffled null.");
+  });
+
+  // shared: null histogram + observed line on a fixed x-range
+  function nullHistogram(g, W, H, x, values, binWidth, tip, unit) {
+    const bins = d3.bin().domain(x.domain()).thresholds(d3.range(x.domain()[0], x.domain()[1], binWidth))(values);
+    const y = d3.scaleLinear().domain([0, d3.max(bins, b => b.length) * 1.12]).nice().range([H, 0]);
+    return { bins, y, draw(sel) {
+      return sel.selectAll("rect.mix-bar").data(bins).join("rect").attr("class", "mix-bar")
+        .attr("x", b => x(b.x0) + 0.5).attr("width", b => Math.max(0, x(b.x1) - x(b.x0) - 1))
+        .attr("fill", NULL_GREY)
+        .on("mouseenter click", (ev, b) => {
+          if (!b.length) { tip.hide(); return; }
+          tip.show(ev, [{ text: `${b.length} of ${values.length} shuffles`, strong: true },
+                        { text: `gave ${pct(b.x0)} – ${pct(b.x1)} ${unit}`, dim: true }]);
+        })
+        .on("mousemove", tip.move).on("mouseleave", tip.hide);
+    } };
+  }
+
+  // ---------- mixing: whole-network histogram + per-team rows ----------
+  function initMix(m) {
+    const tip = WC.tooltip(mixCard, document.getElementById("mixTooltip"));
+    const M = { top: 40, right: 24, bottom: 48, left: 56 }, W = 820 - M.left - M.right, H = 400 - M.top - M.bottom;
+    const g = d3.select("#mixSvg").append("g").attr("transform", `translate(${M.left},${M.top})`);
+    const x = d3.scaleLinear().domain([0.07, 0.57]).range([0, W]);
+    const hist = nullHistogram(g, W, H, x, m.null, 0.0025, tip, "same-team edges");
+    const y = hist.y;
+    WC.gridY(g, y, W, 5);
+    WC.axes(g, x, y, W, H, "fraction of edges linking two characters from the same team",
+            "number of shuffles", { xTicks: 10, xFormat: ".0%", yTicks: 5, yLabelOffset: 40 });
+    hist.draw(g.append("g")).attr("y", b => y(b.length)).attr("height", b => H - y(b.length));
+
+    // the gap, in standard deviations
+    const xm = x(m.null_mean), xo = x(m.observed), gy = H * 0.42;
+    g.append("line").attr("x1", xm).attr("x2", xo - 4).attr("y1", gy).attr("y2", gy)
+      .attr("stroke", C.yellow).attr("stroke-width", 1.4).attr("stroke-dasharray", "3 3");
+    g.append("text").attr("class", "w2-annot").attr("fill", C.yellow).attr("text-anchor", "middle")
+      .attr("x", (xm + xo) / 2).attr("y", gy - 8).style("font-size", "13px")
+      .text(`${Math.round(m.z)} standard deviations`);
+    g.append("text").attr("class", "w2-annot").attr("fill", C.dim).style("font-weight", 400).attr("text-anchor", "middle")
+      .attr("x", (xm + xo) / 2).attr("y", gy + 16).text(`no shuffle got above ${pct(d3.max(m.null))}`);
+    g.append("text").attr("class", "w2-annot").attr("fill", C.dim).attr("x", xm).attr("y", -10)
+      .attr("text-anchor", "middle").text(`shuffled: ${pct(m.null_mean)} ± ${pct(m.null_std)}`);
+
+    g.append("line").attr("x1", xo).attr("x2", xo).attr("y1", -24).attr("y2", H)
+      .attr("stroke", C.pink).attr("stroke-width", 2.5).attr("stroke-dasharray", "7 5");
+    g.append("text").attr("class", "w2-annot").attr("fill", C.pink).attr("x", xo - 6).attr("y", -12)
+      .attr("text-anchor", "end").style("font-size", "12px").text(`real network: ${pct(m.observed)}`);
+    g.append("rect").attr("class", "w-hit").attr("x", xo - 10).attr("width", 20).attr("y", -24).attr("height", H + 24)
+      .on("mouseenter click", ev => tip.show(ev, [
+        { text: `Real network: ${pct(m.observed)}`, strong: true },
+        { text: `${m.same_edges.toLocaleString()} of ${m.n_edges.toLocaleString()} edges join two same-team characters`, color: C.pink },
+        { text: `${(m.observed / m.null_mean).toFixed(1)}× the shuffled average · z ≈ ${m.z.toFixed(1)}`, dim: true },
+      ]))
+      .on("mousemove", tip.move).on("mouseleave", tip.hide);
+
+    // per-team rows
+    const TM = { top: 8, right: 130, bottom: 34, left: 210 };
+    const TW = 820 - TM.left - TM.right, TH = 330 - TM.top - TM.bottom;
+    const tg = d3.select("#mixTeamSvg").append("g").attr("transform", `translate(${TM.left},${TM.top})`);
+    const ty = d3.scaleBand().domain(m.teams.map(t => t.team)).range([0, TH]).padding(0.28);
+    const tx = d3.scaleLinear().domain([0, 1]).range([0, TW]);
+    tg.append("g").selectAll("line").data(tx.ticks(5)).join("line")
+      .attr("x1", d => tx(d)).attr("x2", d => tx(d)).attr("y1", 0).attr("y2", TH).attr("stroke", C.grid).attr("stroke-width", .5);
+    tg.append("g").attr("class", "degree-axis").attr("transform", `translate(0,${TH})`)
+      .call(d3.axisBottom(tx).ticks(5, ".0%").tickSizeOuter(0));
+    tg.append("text").attr("class", "degree-axislabel").attr("x", TW / 2).attr("y", TH + 30).attr("text-anchor", "middle")
+      .text("share of the team's links that stay inside the team");
+
+    const rows = tg.append("g").selectAll("g").data(m.teams).join("g").attr("class", "mix-row")
+      .attr("transform", t => `translate(0,${ty(t.team)})`);
+    const bh = ty.bandwidth();
+    rows.append("circle").attr("cx", -TM.left + 10).attr("cy", bh / 2).attr("r", 5).attr("fill", t => TEAM_COLOR[t.tag] || C.dim);
+    rows.append("text").attr("class", "degree-axislabel").style("fill", C.text).style("font-size", "11px")
+      .attr("x", -TM.left + 22).attr("y", bh / 2 + 4).text(t => t.team);
+    rows.append("rect").attr("class", "w-bar").attr("y", bh * 0.55).attr("height", bh * 0.45).attr("rx", 2)
+      .attr("width", t => tx(t.null_mean)).attr("fill", NULL_GREY);
+    rows.append("line").attr("y1", bh * 0.775).attr("y2", bh * 0.775)
+      .attr("x1", t => tx(Math.max(0, t.null_mean - t.null_std))).attr("x2", t => tx(t.null_mean + t.null_std))
+      .attr("stroke", C.dim).attr("stroke-width", 1.2);
+    rows.append("rect").attr("class", "w-bar").attr("y", 0).attr("height", bh * 0.5).attr("rx", 2)
+      .attr("width", t => tx(t.share)).attr("fill", C.pink);
+    rows.append("text").attr("class", "degree-axislabel").style("fill", C.text).style("font-size", "11px")
+      .attr("x", t => tx(t.share) + 8).attr("y", bh * 0.5)
+      .text(t => `${pct(t.share, 0)}  (${(t.share / t.null_mean).toFixed(0)}× chance)`);
+    rows.append("rect").attr("class", "w-hit").attr("x", -TM.left).attr("width", TM.left + TW + TM.right).attr("y", -bh * 0.15).attr("height", bh * 1.3)
+      .on("mouseenter click", function (ev, t) {
+        rows.selectAll(".w-bar").classed("dim", false);
+        rows.filter(r => r !== t).selectAll(".w-bar").classed("dim", true);
+        tip.show(ev, [
+          { text: `${t.team} · ${t.size} characters`, strong: true },
+          { text: `${t.inside} of ${t.touch} links touching the team stay inside it (${pct(t.share)})`, color: C.pink },
+          { text: `shuffled labels: ${pct(t.null_mean)} ± ${pct(t.null_std)} → ${(t.share / t.null_mean).toFixed(1)}× chance`, dim: true },
+          { text: `best known: ${t.top.map(WC.short).join(", ")}`, dim: true },
+        ]);
+      })
+      .on("mousemove", tip.move)
+      .on("mouseleave", () => { rows.selectAll(".w-bar").classed("dim", false); tip.hide(); });
+  }
+
+  // ---------- clique loyalty, with a minimum-clique-size switch ----------
+  function initCliques(cl, tagOf) {
+    const tip = WC.tooltip(cliqueCard, document.getElementById("cliqueTooltip"));
+    const M = { top: 40, right: 24, bottom: 48, left: 56 }, W = 820 - M.left - M.right, H = 400 - M.top - M.bottom;
+    const g = d3.select("#cliqueSvg").append("g").attr("transform", `translate(${M.left},${M.top})`);
+    const x = d3.scaleLinear().domain([0, 1.04]).range([0, W]);
+    const y = d3.scaleLinear().range([H, 0]);
+    const gridG = g.append("g"), yAxisG = g.append("g").attr("class", "degree-axis");
+    g.append("g").attr("class", "degree-axis").attr("transform", `translate(0,${H})`)
+      .call(d3.axisBottom(x).ticks(10, ".0%").tickSizeOuter(0));
+    g.append("text").attr("class", "degree-axislabel").attr("x", W / 2).attr("y", H + 36).attr("text-anchor", "middle")
+      .text("fraction of character pairs inside the cliques that share a team");
+    g.append("text").attr("class", "degree-axislabel").attr("transform", "rotate(-90)").attr("x", -H / 2).attr("y", -40)
+      .attr("text-anchor", "middle").text("number of shuffles");
+    const barsG = g.append("g");
+    const nullLbl = g.append("text").attr("class", "w2-annot").attr("fill", C.dim).attr("y", -10).attr("text-anchor", "middle");
+    const obsLine = g.append("line").attr("y1", -24).attr("y2", H).attr("stroke", C.pink).attr("stroke-width", 2.5).attr("stroke-dasharray", "7 5");
+    const obsLbl = g.append("text").attr("class", "w2-annot").attr("fill", C.pink).attr("y", -12).style("font-size", "12px");
+    const obsHit = g.append("rect").attr("class", "w-hit").attr("width", 20).attr("y", -24).attr("height", H + 24);
+
+    const ks = Object.keys(cl.by_k).map(Number).sort((a, b) => a - b);
+    let current = 4;
+    const ctrl = document.getElementById("cliqueKs");
+    ks.forEach(k => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "k-btn"; b.dataset.k = k; b.textContent = `≥ ${k}`;
+      b.addEventListener("click", () => { current = k; render(); });
+      ctrl.appendChild(b);
+    });
+
+    function chips(members) {
+      return members.map(([nm, team]) =>
+        `<span class="clique-chip" style="--c:${TEAM_COLOR[tagOf.get(team)] || C.dim}" title="${team}">${WC.short(nm)}</span>`).join("");
+    }
+
+    function render() {
+      const d = cl.by_k[current];
+      ctrl.querySelectorAll(".k-btn").forEach(b => b.classList.toggle("active", +b.dataset.k === current));
+      const bins = d3.bin().domain(x.domain()).thresholds(d3.range(0, 1.04, 0.01))(d.null);
+      y.domain([0, d3.max(bins, b => b.length) * 1.12]).nice();
+      gridG.selectAll("line").data(y.ticks(5)).join("line").attr("x1", 0).attr("x2", W)
+        .attr("y1", v => y(v)).attr("y2", v => y(v)).attr("stroke", C.grid).attr("stroke-width", .5);
+      yAxisG.transition().duration(400).call(d3.axisLeft(y).ticks(5).tickSizeOuter(0));
+      barsG.selectAll("rect").data(bins).join("rect").attr("class", "mix-bar")
+        .attr("x", b => x(b.x0) + 0.5).attr("width", b => Math.max(0, x(b.x1) - x(b.x0) - 1)).attr("fill", NULL_GREY)
+        .on("mouseenter click", (ev, b) => {
+          if (!b.length) { tip.hide(); return; }
+          tip.show(ev, [{ text: `${b.length} of ${d.null.length} shuffles`, strong: true },
+                        { text: `gave ${pct(b.x0, 0)} – ${pct(b.x1, 0)} same-team pairs`, dim: true }]);
+        })
+        .on("mousemove", tip.move).on("mouseleave", tip.hide)
+        .transition().duration(400).attr("y", b => y(b.length)).attr("height", b => H - y(b.length));
+
+      nullLbl.transition().duration(400).attr("x", x(d.null_mean)).text(`shuffled: ${pct(d.null_mean)} ± ${pct(d.null_std)}`);
+      const xo = x(d.observed), nearRight = xo > W - 160;
+      obsLine.transition().duration(500).attr("x1", xo).attr("x2", xo);
+      obsLbl.transition().duration(500).attr("x", nearRight ? xo - 6 : xo + 6).attr("text-anchor", nearRight ? "end" : "start")
+        .text(`real network: ${pct(d.observed)}`);
+      obsHit.attr("x", xo - 10)
+        .on("mouseenter click", ev => tip.show(ev, [
+          { text: `Real network, cliques of size ≥ ${current}: ${pct(d.observed)}`, strong: true },
+          { text: `${d.n_cliques} cliques, ${d.n_pairs.toLocaleString()} character pairs inside them`, color: C.pink },
+          { text: `${d.pure} of the ${d.n_cliques} cliques are a single team · z ≈ ${d.z.toFixed(1)}`, dim: true },
+        ]))
+        .on("mousemove", tip.move).on("mouseleave", tip.hide);
+
+      const summary = document.getElementById("cliqueSummary");
+      summary.innerHTML = "";
+      const st = document.createElement("strong"); st.style.color = "var(--yellow)";
+      st.textContent = `${d.n_cliques} clique${d.n_cliques === 1 ? "" : "s"} of size ≥ ${current}: ${pct(d.observed)} of pairs share a team, vs. ${pct(d.null_mean)} by chance (z ≈ ${d.z.toFixed(1)}).`;
+      summary.appendChild(st);
+      summary.appendChild(document.createTextNode(` ${d.pure} of them are entirely one team.`));
+
+      const largest = d.largest;
+      const mixedAllPure = d.mixed.same === 1;
+      document.getElementById("cliqueCards").innerHTML =
+        `<div class="nb-col"><h5>Biggest clique${largest.length > 1 ? "s" : ""} (${d.largest_size} characters${largest.length > 1 ? `, ${largest.length} of them` : ""})</h5>` +
+        `<div class="nb-share">showing the first: <strong>${pct(largest[0].same, 0)}</strong> same-team pairs</div>` +
+        `<div class="nb-chips">${chips(largest[0].members)}</div></div>` +
+        `<div class="nb-col"><h5>Most cross-team clique of size ≥ ${current}</h5>` +
+        (mixedAllPure
+          ? `<div class="nb-share">none &mdash; every clique this big is <strong>100%</strong> one team</div>`
+          : `<div class="nb-share"><strong>${pct(d.mixed.same, 0)}</strong> same-team pairs &mdash; ${new Set(d.mixed.members.map(mm => mm[1])).size} teams, all linked to each other</div>`) +
+        (mixedAllPure ? "" : `<div class="nb-chips">${chips(d.mixed.members)}</div>`) + `</div>`;
+    }
+    render();
   }
 })();
 </script>
