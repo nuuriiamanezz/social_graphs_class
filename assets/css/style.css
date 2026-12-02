@@ -548,3 +548,11 @@ table.stat-table td.num{ color:var(--cyan); font-variant-numeric: tabular-nums; 
 .w2-node.dim{ opacity:.15; }
 .w2-seed-label{ fill:var(--yellow); font-family:'Poppins', sans-serif; font-weight:700; font-size:22px;
   paint-order:stroke; stroke:var(--bg-panel); stroke-width:4px; stroke-linejoin:round; pointer-events:none; }
+
+/* ---------- interactive Scorpio null-model dot histogram (week 3) ---------- */
+.null-dot{ stroke:var(--bg-panel); stroke-width:1.2px; cursor:pointer; transition:opacity .15s; }
+.null-dot.dim{ opacity:.12; }
+.null-dot.hl{ stroke:var(--yellow); stroke-width:2px; }
+.null-dot.on{ stroke:var(--text); stroke-width:2.5px; filter:drop-shadow(0 0 5px currentColor); }
+.null-chip{ cursor:pointer; }
+.null-chip.active{ color:var(--yellow); }

@@ -131,12 +131,22 @@
     </p>
 
     <figure>
+      <div class="degree-chart-card" id="nullChart">
+        <p class="degree-chart-title">Scorpio's closeness rank: real network vs. 200 degree-preserving rewirings</p>
+        <svg class="centrality-svg" id="nullSvg" viewBox="0 0 820 470" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Scorpio's harmonic-closeness rank in each of 200 degree-preserving rewirings, one dot per rewiring, against the real network's rank, interactive"></svg>
+        <div class="legend-row w2-legend" id="nullLegend"></div>
+        <p class="degree-chart-hint" id="nullSummary"></p>
+        <p class="degree-chart-hint">Each dot is one rewiring. Hover (or tap) a dot to see who Scorpio got linked to that time, or hover a legend chip to pick out the runs that handed it a big hub.</p>
+        <div id="nullTooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <noscript>
       <img src="../assets/img/fig_centrality_null.png" alt="Histogram of Scorpio's harmonic-closeness rank across 200 degree-preserving random rewirings, clustered between rank 140 and 290 with a mean far from the real network's rank of 129, marked with a dashed pink line, and the plain degree rank of 243 marked with a dotted cyan line.">
+      </noscript>
       <figcaption>
         Scorpio's real closeness rank (pink dashed line, #129) sits well outside the
         distribution you'd expect from 200 random rewirings that preserve every
-        character's degree (grey) &mdash; its two specific neighbors matter, not just
-        the count.
+        character's degree (one dot each) &mdash; its two specific neighbors matter, not
+        just the count.
       </figcaption>
     </figure>
 
@@ -309,6 +319,144 @@
       summary.appendChild(document.createTextNode(` · average distance ${avg.toFixed(2)} · ${nbrs.get(src).size} direct links`));
     }
     sel.addEventListener("change", render); render();
+  }
+})();
+</script>
+
+<script>
+// Scorpio null model: one dot per degree-preserving rewiring (data from export_week3_null.py,
+// same seed as week3.ipynb), colored by Scorpio's best-connected neighbor in that run.
+(function () {
+  const card = document.getElementById("nullChart");
+  if (!card) return;
+  const STATIC = "../assets/img/fig_centrality_null.png";
+  if (!window.d3 || !window.WC) {
+    card.innerHTML = "<img src='" + STATIC + "' style='max-width:100%;border-radius:14px;' alt='Scorpio closeness rank, real vs. degree-preserving null.'>";
+    return;
+  }
+  const C = WC.COLORS, tip = WC.tooltip(card, document.getElementById("nullTooltip"));
+
+  fetch("../assets/data/week3_null.json").then(r => r.json()).then(init).catch(err => {
+    console.error(err);
+    WC.fallback(card, STATIC, "Histogram of Scorpio's harmonic-closeness rank across 200 degree-preserving rewirings, with the real rank of 129 marked.");
+  });
+
+  function init(data) {
+    const who = WC.short(data.node);
+    const runs = data.runs.map((r, i) => ({
+      ...r, i: i + 1,
+      best: d3.max(r.nbrs, n => n[1]),
+      spidey: r.nbrs.some(n => n[0] === "Spider-Man"),
+      wolvie: r.nbrs.some(n => n[0].startsWith("Wolverine")),
+    }));
+
+    const M = { top: 46, right: 24, bottom: 48, left: 56 }, W = 820 - M.left - M.right, H = 470 - M.top - M.bottom;
+    const g = d3.select("#nullSvg").append("g").attr("transform", `translate(${M.left},${M.top})`);
+
+    // lower rank = more central, so the axis runs high -> low like the static figure
+    const BIN = 4, LO = 116, HI = 296;
+    const x = d3.scaleLinear().domain([HI, LO]).range([0, W]);
+    const binOf = r => Math.floor((r - LO) / BIN);
+    const counts = d3.rollup(runs, v => v.length, r => binOf(r.rank));
+    const maxCount = d3.max(counts.values());
+    const step = Math.min(15, H / (maxCount + 1.5));
+    const y = d3.scaleLinear().domain([0, H / step]).range([H, 0]);   // y in "number of rewirings"
+    const color = d3.scaleSequentialLog(d3.interpolateRgbBasis([C.cyan, C.magenta, C.pink]))
+      .domain([d3.min(runs, r => r.best), d3.max(runs, r => r.best)]);
+
+    WC.gridY(g, y, W, 5);
+    WC.axes(g, x, y, W, H, "harmonic-closeness rank (1 = most central — further right is more central)",
+            "number of rewirings", { xTicks: 9, yTicks: 5, yLabelOffset: 40 });
+
+    // null mean ± 1 std band
+    const lo = data.mean - data.std, hi = data.mean + data.std;
+    g.append("rect").attr("x", x(hi)).attr("width", x(lo) - x(hi)).attr("y", 0).attr("height", H)
+      .attr("fill", C.text).attr("opacity", 0.05);
+    g.append("text").attr("class", "w2-annot").attr("fill", C.dim).attr("x", x(data.mean)).attr("y", -8)
+      .attr("text-anchor", "middle").text(`null: #${Math.round(data.mean)} ± ${Math.round(data.std)}`);
+
+    // degree rank (cyan dotted) and the real network (pink dashed)
+    g.append("line").attr("x1", x(data.degree_rank)).attr("x2", x(data.degree_rank)).attr("y1", 6).attr("y2", H)
+      .attr("stroke", C.cyan).attr("stroke-width", 1.8).attr("stroke-dasharray", "2 4");
+    g.append("text").attr("class", "w2-annot").attr("fill", C.cyan).attr("x", x(data.degree_rank) - 4).attr("y", 14)
+      .attr("text-anchor", "end").text(`degree rank #${data.degree_rank}`);
+
+    const xr = x(data.real_rank);
+    g.append("line").attr("x1", xr).attr("x2", xr).attr("y1", -30).attr("y2", H)
+      .attr("stroke", C.pink).attr("stroke-width", 2.5).attr("stroke-dasharray", "7 5");
+    g.append("text").attr("class", "w2-annot").attr("fill", C.pink).attr("x", xr - 6).attr("y", -20)
+      .attr("text-anchor", "end").style("font-size", "12px").text(`real network: #${data.real_rank}`);
+    g.append("text").attr("class", "w2-annot").attr("fill", C.dim).style("font-weight", 400).attr("x", xr - 6).attr("y", -6)
+      .attr("text-anchor", "end").text(data.real_nbrs.map(n => `${WC.short(n[0])} (${n[1]})`).join(" + "));
+    const better = runs.filter(r => r.rank <= data.real_rank).length;
+    g.append("rect").attr("class", "w-hit").attr("x", xr - 10).attr("width", 20).attr("y", -30).attr("height", H + 30)
+      .on("mouseenter click", ev => tip.show(ev, [
+        { text: `Real network · rank #${data.real_rank} of ${data.n_nodes}`, strong: true },
+        { text: `${who} links to ${data.real_nbrs.map(n => `${WC.short(n[0])} (${n[1]})`).join(" and ")}`, color: C.pink },
+        { text: `z ≈ ${data.z.toFixed(1)} against the null · ${better} of ${runs.length} rewirings did as well`, dim: true },
+      ]))
+      .on("mousemove", tip.move).on("mouseleave", tip.hide);
+
+    // stack dots within each 4-rank bin, most central runs on the bottom
+    const stackPos = new Map();
+    runs.slice().sort((a, b) => a.rank - b.rank).forEach(r => {
+      const b = binOf(r.rank), k = stackPos.get(b) || 0;
+      stackPos.set(b, k + 1);
+      r.cx = x(LO + (b + 0.5) * BIN);
+      r.cy = H - (k + 0.5) * step;
+    });
+    const dots = g.append("g").selectAll("circle").data(runs).join("circle")
+      .attr("class", "null-dot")
+      .attr("cx", r => r.cx).attr("cy", r => r.cy).attr("r", step * 0.42)
+      .attr("fill", r => color(r.best))
+      .on("mouseenter click", (ev, r) => {
+        dots.classed("on", d => d === r);
+        tip.show(ev, [
+          { text: `Rewiring #${r.i} · ${who} at rank #${r.rank}`, strong: true },
+          { text: `linked to ${r.nbrs.map(n => `${WC.short(n[0])} (${n[1]})`).join(" + ")}`, color: color(r.best) },
+          { text: `${r.rank - data.real_rank} ranks less central than the real network`, dim: true },
+        ]);
+      })
+      .on("mousemove", tip.move)
+      .on("mouseleave", () => { dots.classed("on", false); tip.hide(); });
+
+    // legend: color scale + filter chips (hover previews, click pins)
+    const nS = runs.filter(r => r.spidey).length, nW = runs.filter(r => r.wolvie).length;
+    const nBoth = runs.filter(r => r.spidey && r.wolvie).length;
+    const nNone = runs.filter(r => !r.spidey && !r.wolvie).length;
+    const FILTERS = {
+      spidey: { test: r => r.spidey, label: `linked to Spider-Man (${nS} runs)` },
+      wolvie: { test: r => r.wolvie, label: `linked to Wolverine (${nW})` },
+      both: { test: r => r.spidey && r.wolvie, label: `linked to both, like the real network (${nBoth})` },
+      none: { test: r => !r.spidey && !r.wolvie, label: `neither (${nNone})` },
+    };
+    const legend = document.getElementById("nullLegend");
+    legend.innerHTML =
+      `<span class="legend-item"><span class="w2-gradient"></span>best-connected neighbor: degree ${color.domain()[0]} → ${color.domain()[1]}</span>` +
+      Object.entries(FILTERS).map(([k, f]) =>
+        `<span class="legend-item null-chip" data-k="${k}"><span class="legend-dot" style="background:transparent;box-shadow:0 0 0 2px var(--yellow)"></span>${f.label}</span>`).join("");
+    let pinned = null;
+    const apply = k => {
+      const f = k && FILTERS[k];
+      dots.classed("dim", r => !!f && !f.test(r)).classed("hl", r => !!f && f.test(r));
+      legend.querySelectorAll(".null-chip").forEach(el => el.classList.toggle("active", el.dataset.k === k));
+    };
+    legend.querySelectorAll(".null-chip").forEach(el => {
+      el.addEventListener("mouseenter", () => apply(el.dataset.k));
+      el.addEventListener("mouseleave", () => apply(pinned));
+      el.addEventListener("click", () => { pinned = pinned === el.dataset.k ? null : el.dataset.k; apply(pinned); });
+    });
+
+    const best = d3.min(runs, r => r.rank);
+    const spideyRanks = runs.filter(r => r.spidey).map(r => r.rank);
+    const summary = document.getElementById("nullSummary");
+    summary.innerHTML = "";
+    const st = document.createElement("strong"); st.style.color = "var(--yellow)";
+    st.textContent = `Best of ${runs.length} rewirings: #${best} — still behind the real #${data.real_rank}.`;
+    summary.appendChild(st);
+    summary.appendChild(document.createTextNode(
+      ` The right-hand bump (#${d3.min(spideyRanks)}–#${d3.max(spideyRanks)}) is the ${nS} runs where Scorpio happened to land next to Spider-Man; ` +
+      `even the ${nBoth} that also gave it Wolverine stay behind, because the rest of the network got scrambled too.`));
   }
 })();
 </script>
