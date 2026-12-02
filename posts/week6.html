@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 6 — Take away the names and the text sorts the heroines | WebCrawl</title>
+<meta name="description" content="Week 6: TF-IDF cosine similarity on all 303 Marvel Wikipedia pages. Linked pages read alike (AUC 0.93), but once character names are removed, a female character's nearest pages are 57% female, against 20% in the corpus and 32% among her hyperlink neighbours.">
+<link rel="stylesheet" href="../assets/css/style.css">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+
+<meta property="og:type" content="article">
+<meta property="og:title" content="Week 6 — Take away the names and the text sorts the heroines | WebCrawl">
+<meta property="og:description" content="TF-IDF without names puts female Marvel characters next to each other far more often than the hyperlink network does.">
+<meta property="og:image" content="https://nuuriiamanezz.github.io/social_graphs_class/assets/img/fig_tfidf_names_gender.png">
+<meta property="og:url" content="https://nuuriiamanezz.github.io/social_graphs_class/posts/week6.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Week 6 — Take away the names and the text sorts the heroines | WebCrawl">
+<meta name="twitter:description" content="TF-IDF without names puts female Marvel characters next to each other far more often than the hyperlink network does.">
+<meta name="twitter:image" content="https://nuuriiamanezz.github.io/social_graphs_class/assets/img/fig_tfidf_names_gender.png">
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <div class="brand">
+      <span class="logo">WebCrawl</span>
+      <span class="tag">02805 Social Graphs &amp; Interactions · DTU</span>
+    </div>
+    <nav class="site-nav">
+      <a href="../index.html">Home</a>
+      <a href="week7.html">Latest post</a>
+      <a href="../explore.html">Explore</a>
+      <a href="https://sunelehmann.com/socialgraphs2026-web/data/">Course data</a>
+      <a href="https://github.com/nuuriiamanezz/social_graphs_class">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="post-header">
+    <span class="week-badge">Week 6 — Go nuts with your LLM 🚀</span>
+    <h1>Take away the names and the text sorts the heroines</h1>
+    <p class="post-meta">TF-IDF cosine similarity on all 303 Marvel pages, checked against the hyperlink network, and what is left once the names go</p>
+  </div>
+
+  <article>
+
+    <h2>What we asked</h2>
+    <p>
+      Last week we counted words. This week the course gave us TF-IDF, which
+      weights a word by how rare it is across pages, and cosine similarity,
+      which turns "these two pages read alike" into a number between 0 and 1.
+      We started with the obvious question: <strong>do pages that link to
+      each other also read alike?</strong> Then we asked the follow-up the
+      course hinted at with Storm and the Human Torch, who end up close only
+      because both pages use the word "storm": <strong>if we remove the
+      names, what is left that still makes two pages similar?</strong>
+    </p>
+
+    <h2>Representation</h2>
+    <p>
+      One TF-IDF matrix per variant, built with scikit-learn's
+      <code>TfidfVectorizer</code>. The settings are the same each time:
+      lowercase, tokens of two or more letters, scikit-learn's English
+      stopword list, words must appear on at least 2 pages and at most half of
+      them, sublinear term frequency, L2-normalised rows. That gives
+      <strong>14,428 terms</strong>. For the <em>no names</em> variant we
+      added the name filter from the course page: any word capitalised in more
+      than half of its uses across the corpus counts as a proper noun and is
+      dropped (9,026 words, among them <em>storm</em>, <em>stark</em> and
+      <em>wakanda</em>), which leaves 10,254 terms. Similarity is the cosine
+      between two rows. The network is the week 1 hyperlink graph, treated as
+      undirected.
+    </p>
+
+    <h2>Finding 1: linked pages read alike</h2>
+    <p>
+      Text similarity tracks the network closely. Pages with a direct link
+      have a mean cosine of 0.16, pages two hops apart 0.09, and pages three
+      or more hops apart around 0.04. Used as a link predictor, cosine
+      reaches an <strong>AUC of 0.93</strong>: pick one linked and one
+      unlinked pair at random, and the linked pair has the higher similarity
+      93% of the time. The most similar pairs overall are reasonable:
+      Eddie Brock and Venom (0.55), Ch'od and Raza Longknife (0.52), and the
+      Union Jack family. All of them are linked.
+    </p>
+    <p>
+      Removing the names costs some of that (AUC drops to 0.86), which tells
+      us that part of "linked pages read alike" really comes from "linked
+      pages mention the same names". What interested us more is how the list
+      of top pairs changes once the names are gone.
+    </p>
+
+    <figure>
+      <img src="../assets/img/fig_tfidf_names_gender.png" alt="Two panels. Left: mean TF-IDF cosine similarity falls with hop distance in the hyperlink network, from about 0.16 for linked pages to about 0.04 for pages three or more hops apart, both with and without names. Right: bar chart of the share of women among a female character's neighbours: 20 percent base rate, 32 percent among hyperlink neighbours, 46 percent among the five nearest TF-IDF pages with names, 57 percent without names, and 56 percent without names and gendered words. Shuffling gender within page-length deciles gives about 26 to 31 percent, with 95 percent bands topping out at 43 percent.">
+      <figcaption>
+        Left: the closer two pages are in the network, the more alike they
+        read. Right: for each of the 60 female characters we took her five
+        nearest pages by TF-IDF and counted how many are also female. White
+        markers show the same count after shuffling gender among pages of
+        similar length.
+      </figcaption>
+    </figure>
+
+    <h2>Finding 2: without names, the text sorts by gender</h2>
+    <p>
+      With names removed, a new kind of pair rises to the top: Jean Grey and
+      Scarlet Witch (0.36), She-Hulk and Spider-Woman (0.35), Black Cat and
+      She-Hulk, Emma Frost and She-Hulk. These pages share no team and no
+      plot, and several of the pairs are not even linked. What they have in
+      common is that the characters are women.
+    </p>
+    <p>
+      To test this we labelled each page by its pronouns: female if more than
+      60% of he/she pronouns are <em>she</em> or <em>her</em>, male if fewer
+      than 40%. That gives <strong>60 women and 228 men</strong>; 15 pages
+      such as Cloak and Dagger are mixed and left out. Then, for every female
+      character, we checked how many of her five nearest pages are about women
+      too:
+    </p>
+
+    <table class="stat-table">
+      <thead>
+        <tr><th>Who counts as her neighbours</th><th class="num">Share female</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Any page (base rate)</td><td class="num">20%</td></tr>
+        <tr><td>Her hyperlink neighbours</td><td class="num">32%</td></tr>
+        <tr><td>Top 5 by TF-IDF, with names</td><td class="num">46%</td></tr>
+        <tr><td>Top 5 by TF-IDF, no names</td><td class="num">57%</td></tr>
+        <tr><td>Top 5 by TF-IDF, no names and no gendered words</td><td class="num">56%</td></tr>
+      </tbody>
+    </table>
+    <p>
+      So the text puts women next to women almost twice as often as the
+      hyperlinks do. Two obvious explanations would make this boring, so we
+      tested both. <strong>Length:</strong> the female pages are longer
+      (median 1,877 words against 1,190), and long pages might simply
+      resemble other long pages. We shuffled the gender labels 1,000 times,
+      only among pages of similar length (within length deciles). That
+      shuffle gives about 31%, and its 95% range never goes above 43%. The
+      observed 57% lies outside it every time. <strong>The word
+      "female":</strong> we removed 41 explicitly gendered words (female,
+      women, woman, sexual, wife, husband, daughter, queen and so on) and
+      recomputed. The share barely moves, from 57% to 56%.
+    </p>
+
+    <h2>What we checked in the text</h2>
+    <p>
+      To see where the signal comes from, we listed the terms with the
+      largest average TF-IDF gap between the two groups. On the female side:
+      <em>female, list, women, ranked, best, powerful, role, model, hair,
+      love, husband, selling, grade</em>. On the male side: <em>armor,
+      mercenary, gun, prison, military, robot, helmet, scientist,
+      weapons</em>. Male pages are described by what the character
+      <em>does</em> and carries. Female pages have a heavy <em>Reception</em>
+      section about how she is ranked. Opening She-Hulk confirms it. Her page
+      has "Comic Book Resources ranked She-Hulk 1st in their 'Marvel: The 10
+      Strongest Female Heroes' list", a "7 Female Superheroes Who Should
+      Join Marvel's Cinematic Universe" list, and a critic calling her a
+      "role model". Spider-Woman's page discusses whether readers saw her as
+      "a female Spider-Man". The word "female" appears on 55% of the female
+      pages and 13% of the male ones. Even with the gendered words removed,
+      the surrounding vocabulary of these sections (<em>ranked, list, best,
+      role, model, truly</em>) still links the pages together.
+    </p>
+    <p>
+      Storm is a nice sanity check. With names, her nearest pages are Jean
+      Grey, Black Panther, Cyclops, Betsy Braddock and Wolverine, which is
+      mostly her X-Men team plus her husband. Without names, Cyclops drops
+      out and Scarlet Witch comes in.
+    </p>
+
+    <h2>One limitation</h2>
+    <p>
+      The pronoun label is a rough stand-in for gender, and the result is
+      about <strong>how Wikipedia writes about these characters</strong>, not
+      about the characters themselves. The female-leaning words come mostly
+      from the reception and "in other media" sections, so this is a finding
+      about the editors and the listicles they cite. The sample is also
+      small: 60 pages with five neighbours each, so a tight cluster such as
+      the X-Women (Jean Grey, Emma Frost, Betsy Braddock, Storm) carries a
+      lot of weight. The exact percentage depends on how many neighbours we
+      count: 59% for the top 3 and 52% for the top 10. Against the
+      length-matched shuffle (about 30% in both cases), the gap holds either
+      way.
+    </p>
+
+    <h2>What surprised us</h2>
+    <p>
+      We expected removing the names to make the similarity <em>more</em>
+      about stories, such as powers, teams and plots. Instead it made it
+      more about <strong>gender</strong>. The names had been hiding a
+      second structure in the text that the hyperlink network barely shows.
+      It is the bias the course warned about in the word-embedding section,
+      but this time it came from plain word counts, before any model.
+    </p>
+
+    <div class="callout">
+      <strong>Next week:</strong> sentence embeddings, topic models and
+      network communities on the same 303 pages, to see if the three methods
+      even agree on what the groups are.
+    </div>
+
+  </article>
+
+  <a class="back-link" href="../index.html">&larr; Back to all posts</a>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span id="group-credit">Nuria Máñez Molina (s234523) · Nour Marak (s234700) · Marah Osama Marak (s182946)</span>
+    <span>02805 Social Graphs &amp; Interactions, DTU — Week 6</span>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 7 — The hero who isn't there: three ways to group 303 Marvel pages | WebCrawl</title>
+<meta name="description" content="Week 7: Louvain communities on the hyperlink network, LDA topics on word counts, and k-means on MiniLM sentence embeddings, all run on the same 303 Marvel pages. They mostly disagree, but the embeddings find a Captain America legacy cluster that the network splits up, because Captain America has no page in the network.">
+<link rel="stylesheet" href="../assets/css/style.css">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+
+<meta property="og:type" content="article">
+<meta property="og:title" content="Week 7 — The hero who isn't there | WebCrawl">
+<meta property="og:description" content="Links, words and sentence embeddings group the same 303 Marvel pages three different ways. The embeddings rebuild a Captain America family that the network cannot see.">
+<meta property="og:image" content="https://nuuriiamanezz.github.io/social_graphs_class/assets/img/fig_three_groupings.png">
+<meta property="og:url" content="https://nuuriiamanezz.github.io/social_graphs_class/posts/week7.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Week 7 — The hero who isn't there | WebCrawl">
+<meta name="twitter:description" content="Links, words and sentence embeddings group the same 303 Marvel pages three different ways. The embeddings rebuild a Captain America family that the network cannot see.">
+<meta name="twitter:image" content="https://nuuriiamanezz.github.io/social_graphs_class/assets/img/fig_three_groupings.png">
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <div class="brand">
+      <span class="logo">WebCrawl</span>
+      <span class="tag">02805 Social Graphs &amp; Interactions · DTU</span>
+    </div>
+    <nav class="site-nav">
+      <a href="../index.html">Home</a>
+      <a href="week7.html">Latest post</a>
+      <a href="../explore.html">Explore</a>
+      <a href="https://sunelehmann.com/socialgraphs2026-web/data/">Course data</a>
+      <a href="https://github.com/nuuriiamanezz/social_graphs_class">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="post-header">
+    <span class="week-badge">Week 7 — Go nuts with your LLM 🚀</span>
+    <h1>The hero who isn't there: links, words and embeddings group 303 pages three different ways</h1>
+    <p class="post-meta">Louvain on the hyperlink network, LDA on word counts and k-means on sentence embeddings, compared on the same pages, plus a Captain America family that only the text can see</p>
+  </div>
+
+  <article>
+
+    <h2>What we asked</h2>
+    <p>
+      This is the last week of the language block, and by now we have three
+      completely different ways of saying "these Marvel characters belong
+      together". The first half of the course gave us <strong>network
+      communities</strong>: pages that link to each other. Week 6 gave us
+      <strong>topic models</strong>: pages that use the same words. This week
+      gave us <strong>sentence embeddings</strong>: pages that a pretrained
+      language model places close in meaning. Our question: <strong>if we run
+      all three on the same 303 pages, do they find the same groups? And when
+      they disagree, which one is right?</strong>
+    </p>
+
+    <h2>The three representations</h2>
+    <p>
+      <strong>Links:</strong> Louvain on the undirected week 1 hyperlink
+      network (seed 42). It finds 7 large communities, the 9 Morituri
+      characters, and 17 isolated pages, which we leave out of the
+      comparisons. <strong>Words:</strong> LDA with 7 topics on a count
+      matrix (scikit-learn stopwords plus the course's name filter, words on
+      5 to 151 pages, 5,667 terms, seed 0). Each page goes to its
+      highest-weight topic. <strong>Embeddings:</strong> each page is split
+      into passages of at most 180 words along sentence boundaries, since
+      <code>all-MiniLM-L6-v2</code> only reads 256 word pieces. That gives
+      4,473 passages. Each page's vector is the normalised mean of its
+      passage vectors, and we cluster those with k-means, k = 7 (seed 0), to
+      match Louvain. We used k-means instead of BERTopic so that all three
+      methods produce the same number of groups. As a sanity check, our
+      nearest neighbours for Storm (Emma Frost, Jean Grey, Surge, Jubilee,
+      Cyclops) match the ones on the course page exactly.
+    </p>
+
+    <figure>
+      <img src="../assets/img/fig_three_groupings.png" alt="Left: a heatmap with the nine hyperlink communities as rows and the seven sentence-embedding clusters as columns, giving the number of pages in each cell. The X-Men community puts 28 of its 44 pages into the X-Men embedding cluster, the Spider-Man community 25 of 40 into the Spider cluster, and all 9 Morituri go to one cluster. The highlighted Captain America legacy column has 18 pages spread over three communities and the isolates. Right: horizontal bars of normalised mutual information. Seed-to-seed stability is 0.71 for Louvain, 0.49 for k-means on embeddings and 0.22 for LDA. Links against embeddings agree at 0.27, links against words at 0.12, words against embeddings at 0.12, with shuffled labels at 0.04.">
+      <figcaption>
+        Left: each Louvain community (rows) against each embedding cluster
+        (columns); numbers are page counts. The outlined column is the
+        Captain America legacy cluster. Right: agreement measured as
+        normalised mutual information. The top three bars compare a method
+        with itself after changing only the random seed; the bottom three
+        compare methods with each other.
+      </figcaption>
+    </figure>
+
+    <h2>Finding 1: they mostly disagree, and LDA disagrees with itself</h2>
+    <p>
+      Before comparing the methods with each other, we compared each method
+      with itself: same data, same settings, only a different random seed.
+      Louvain is stable (normalised mutual information 0.71 between seeds).
+      The embedding clusters are moderately stable (0.49). LDA is not
+      (0.22). That is the week 6 warning about "treating a fitted topic as a
+      fact" in numbers. One LDA topic, <em>mutant, mutants, energy, list,
+      members, powerful</em>, takes 157 of the 303 pages, and another
+      (<em>voiced, father, written, playable, list, film</em>) is a
+      "has a media adaptations section" topic rather than a theme. The small
+      topics are coherent and real (symbiotes, vampires, westerns and
+      zombies), but they hold only 7 to 16 pages each.
+    </p>
+    <p>
+      Across methods, links and embeddings agree the most (NMI 0.27, ARI
+      0.14). Links against LDA (0.12) and LDA against embeddings (0.12) agree
+      little, though still above shuffled labels (0.04). Where links and
+      embeddings agree, they agree strongly. Of the 44 pages in the X-Men
+      link community, <strong>28</strong> land in one embedding cluster (Jean
+      Grey, Cyclops, Emma Frost, Rachel Summers), and that cluster has only 3
+      pages from outside the X-Men community. The Spider-Man community sends
+      25 of 40 to the Spider-family cluster, and all 9 Morituri pages end up
+      together. Those are teams with a shared origin and a shared vocabulary,
+      and both the editors who add links and the language model pick that up.
+    </p>
+
+    <h2>Finding 2: the family the network can't see</h2>
+    <p>
+      The most interesting disagreement is the right-hand column of the
+      heatmap. One embedding cluster holds 18 pages: <strong>Bucky, Nomad,
+      Jack Monroe, William Burnside, Jeffrey Mace, Isaiah Bradley, U.S.
+      Agent, Peggy Carter, Union Jack (twice), Spitfire, Captain
+      Midlands</strong> and a few more. Anyone who reads Marvel would
+      recognise this group: Captain America's sidekicks, replacements, rivals
+      and World War II allies. The network splits these pages across
+      <strong>three different communities, with three more left as isolates</strong>. Inside
+      the cluster there are only 20 links, and they fall into 6 separate
+      pieces.
+    </p>
+    <p>
+      The reason is simple once you check: <strong>Captain America has no page
+      in the network.</strong> He is not in Wikipedia's <em>Category:Marvel
+      Comics superheroes</em>, so the hub that would connect his legacy
+      characters was never one of the 303 nodes. The text still talks about
+      him all the time. When we counted the exact phrase "Captain America",
+      the nine pages that use it most (U.S. Agent 71 times, Burnside 54, Jack
+      Monroe 39, Bucky 35, Isaiah Bradley 29, Mace 22, Peggy Carter 21, Nomad
+      20, Union Jack 17) are <em>all</em> in this embedding cluster. Jeffrey
+      Mace's page says he "had become the third Captain America some time
+      after his World War II era adventures"; Burnside's is about the 1950s
+      Captain America. The embedding picked up a shared story about one
+      character, even though that character is missing from the network.
+    </p>
+
+    <table class="stat-table">
+      <thead>
+        <tr><th>Group</th><th class="num">Pages</th><th class="num">Agreement with links (NMI)</th><th class="num">Stable across seeds (NMI)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Louvain on hyperlinks</td><td class="num">7 + Morituri</td><td class="num">&mdash;</td><td class="num">0.71</td></tr>
+        <tr><td>k-means on MiniLM page vectors</td><td class="num">7 clusters</td><td class="num">0.27</td><td class="num">0.49</td></tr>
+        <tr><td>LDA, 7 topics</td><td class="num">7 topics</td><td class="num">0.12</td><td class="num">0.22</td></tr>
+      </tbody>
+    </table>
+
+    <h2>A week 6 echo</h2>
+    <p>
+      Last week, TF-IDF without names put female characters next to each
+      other. We checked whether the sentence encoder does the same. It does,
+      and more strongly: <strong>62%</strong> of a female character's five
+      nearest pages are about women, against about 22% when we shuffle gender
+      among pages of similar length. The Morituri &amp; gods cluster is 52% female
+      and the X-Men cluster 42%, while three others are 9% female. So the "pages close in meaning" in the course's
+      corpus atlas are partly "pages whose Wikipedia write-up treats the
+      character the same way".
+    </p>
+
+    <h2>One limitation</h2>
+    <p>
+      We forced every method to give 7 groups so the comparison would be
+      fair, but none of them is obviously right at 7. LDA in particular
+      changes a lot with k and with the seed. Hard assignments also throw
+      information away: an LDA page is a <em>mixture</em> of topics, and
+      taking only its top topic is the reason a single catch-all topic can
+      take half the corpus. NMI is also only one way of summarising a
+      contingency table, so the heatmap shows the underlying counts as well.
+      Finally, "the embedding is right about Captain America" is our reading
+      of 18 pages, not something the model told us. We checked it against
+      the text, but another cluster could look less convincing on closer
+      reading. For example, the "solo heroes" column (69 pages) is mostly
+      leftovers.
+    </p>
+
+    <h2>What surprised us</h2>
+    <p>
+      We expected the network to be the "ground truth" and the text methods
+      to be noisy copies of it. For the big teams that is roughly what
+      happened. But the clearest group the text found is one the network
+      <em>cannot</em> find, because the network only knows about the
+      pages that are in it. A hyperlink network built from one Wikipedia
+      category is shaped by which category Wikipedia put each character in,
+      while the text keeps mentioning characters who were left out.
+    </p>
+
+    <div class="callout">
+      <strong>That's a wrap:</strong> this was our last weekly post. Seven
+      weeks, one Marvel network, and now on to the final project.
+    </div>
+
+  </article>
+
+  <a class="back-link" href="../index.html">&larr; Back to all posts</a>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span id="group-credit">Nuria Máñez Molina (s234523) · Nour Marak (s234700) · Marah Osama Marak (s182946)</span>
+    <span>02805 Social Graphs &amp; Interactions, DTU — Week 7</span>
+  </div>
+</footer>
+
+</body>
+</html>
