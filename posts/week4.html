@@ -7,6 +7,8 @@
 <meta name="description" content="Week 4: we swapped Marvel for 1,444 Wikipedia philosophers and ran the whole toolbox at once — weighted vs. unweighted Louvain, Louvain vs. Infomap, and a from-scratch disparity-filter backbone that thins out instead of shattering.">
 <link rel="stylesheet" href="../assets/css/style.css">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="../assets/js/wc-charts.js"></script>
 
 <meta property="og:type" content="article">
 <meta property="og:title" content="Week 4 — Nine schools of thought and one stubborn edge | WebCrawl">
@@ -180,12 +182,29 @@
     </p>
 
     <figure>
+      <div class="degree-chart-card" id="bbChart">
+        <p class="degree-chart-title">The philosopher backbone: slide α and watch it thin out</p>
+        <div class="nb-controls">
+          <label for="bbAlpha">α =</label>
+          <input type="range" id="bbAlpha" min="0" max="6" step="1" value="3" style="width:240px;accent-color:#ff2e9c;">
+          <strong id="bbAlphaVal" style="color:var(--yellow);min-width:36px;"></strong>
+        </div>
+        <p class="degree-chart-hint" id="bbSummary" style="margin-bottom:10px;"></p>
+        <svg class="community-graph-svg" id="bbSvg" viewBox="-560 -560 1120 1120" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Disparity-filter backbone of the philosopher network, interactive: slide alpha, pan, zoom, hover a philosopher"></svg>
+        <div class="legend-row" id="bbLegend" style="margin-bottom:8px;"></div>
+        <p class="degree-chart-hint">Drag to pan, scroll to zoom, hover a philosopher for details, hover a school to light it up. Faded dots are outside the giant piece at this α; the yellow edge is Augustine&ndash;Malebranche.</p>
+        <div id="bbTooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <noscript>
       <img src="../assets/img/fig_backbone_network_alpha02.png" alt="Force-directed layout of the disparity-filter backbone at α=0.2, showing 871 of 1,374 philosophers connected in the giant piece, colored by weighted-Louvain community and sized by total edge weight (strength), with the ten highest-strength philosophers labeled including Aristotle, Plato, and Immanuel Kant.">
+      </noscript>
       <figcaption>
-        The α=0.2 backbone's giant piece: 871 philosophers, 1,511 edges,
-        colored by weighted-Louvain community and sized by strength. Even at
-        this fairly strict threshold, all nine schools are still represented
-        and still mostly clustered together spatially.
+        The backbone opens at α=0.2: a giant piece of 871 philosophers and
+        1,511 edges, colored by weighted-Louvain community and sized by
+        strength. Even at this fairly strict threshold, all nine schools are
+        still represented and still mostly clustered together spatially.
+        Slide α down to 0.05 to see it fall to 130 philosophers, or up to 0.5
+        to see it reach 96%. The layout stays fixed, so only the edges change.
       </figcaption>
     </figure>
 
@@ -238,6 +257,113 @@
     <span>02805 Social Graphs &amp; Interactions, DTU — Week 4</span>
   </div>
 </footer>
+
+<script>
+(function () {
+  const card = document.getElementById("bbChart");
+  if (!card) return;
+  const STATIC = "../assets/img/fig_backbone_network_alpha02.png";
+  if (!window.d3 || !window.WC) {
+    card.innerHTML = "<img src='" + STATIC + "' style='max-width:100%;border-radius:14px;' alt='Disparity-filter backbone at alpha 0.2.'>";
+    return;
+  }
+  const C = WC.COLORS, tip = WC.tooltip(card, document.getElementById("bbTooltip"));
+  const PAL = ["#ff2e9c", "#00e5ff", "#ffe14d", "#7dff9e", "#ff5f5f", "#8f7bff", "#ff8a3d", "#4dd0e1", "#e0a3ff"];
+  const SCALE = 520;
+
+  fetch("../assets/data/week4_backbone.json").then(r => r.json()).then(draw).catch(err => {
+    console.error(err);
+    WC.fallback(card, STATIC, "Force-directed layout of the disparity-filter backbone at alpha 0.2, colored by weighted-Louvain community.");
+  });
+
+  function draw(data) {
+    const N = data.nodes, E = data.edges, n = N.length;
+    N.forEach((d, i) => { d.i = i; d.px = d.x * SCALE; d.py = -d.y * SCALE; d.r = 1.6 + Math.sqrt(d.s) * 0.55; });
+    const svg = d3.select("#bbSvg"), g = svg.append("g");
+    const edgeG = g.append("g"), nodeG = g.append("g"), hiG = g.append("g"), labelG = g.append("g");
+    const hl = data.highlight;
+
+    const nodes = nodeG.selectAll("circle").data(N).join("circle").attr("class", "graph-node")
+      .attr("cx", d => d.px).attr("cy", d => d.py).attr("r", d => d.r).attr("fill", d => PAL[d.c]);
+
+    // name the 5 highest-strength philosophers; zooming in reveals the next 25. Font shrinks with zoom.
+    const labelName = d => d.name.startsWith("The ") ? d.name.slice(4) : d.name.split(" ").slice(-1)[0];
+    const labels = labelG.selectAll("text").data(N.slice().sort((a, b) => b.s - a.s).slice(0, 30)).join("text")
+      .attr("class", "community-node-label").attr("x", d => d.px).attr("y", d => d.py - d.r - 4)
+      .attr("text-anchor", "middle").attr("fill", d => PAL[d.c]).text(labelName);
+    function updateLabels(k) {
+      labels.style("font-size", `${15 / Math.sqrt(k)}px`).attr("display", (d, i) => (i < 5 || k >= 2.2 ? null : "none"));
+    }
+    updateLabels(1);
+    svg.call(d3.zoom().scaleExtent([0.6, 10]).on("zoom", ev => { g.attr("transform", ev.transform); updateLabels(ev.transform.k); }));
+
+    const slider = document.getElementById("bbAlpha");
+    slider.max = data.alphas.length - 1;
+    slider.value = Math.max(0, data.alphas.indexOf(0.2));
+    let degNow = new Int32Array(n), inGiant = new Uint8Array(n), focus = null;
+
+    function render() {
+      const a = data.alphas[+slider.value];
+      document.getElementById("bbAlphaVal").textContent = a.toFixed(2);
+      const kept = E.filter(e => e[2] < a);
+      // union-find for the giant piece
+      const parent = Int32Array.from({ length: n }, (_, i) => i);
+      const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+      degNow = new Int32Array(n);
+      kept.forEach(([u, v]) => { degNow[u]++; degNow[v]++; const ru = find(u), rv = find(v); if (ru !== rv) parent[ru] = rv; });
+      const size = new Map();
+      for (let i = 0; i < n; i++) if (degNow[i]) { const r = find(i); size.set(r, (size.get(r) || 0) + 1); }
+      let best = -1, bestN = 0; size.forEach((v, k) => { if (v > bestN) { bestN = v; best = k; } });
+      inGiant = new Uint8Array(n); for (let i = 0; i < n; i++) inGiant[i] = degNow[i] && find(i) === best ? 1 : 0;
+      const giantEdges = kept.filter(([u]) => inGiant[u]).length;
+
+      edgeG.selectAll("line").data(kept, e => e[0] + "-" + e[1]).join("line")
+        .attr("x1", e => N[e[0]].px).attr("y1", e => N[e[0]].py).attr("x2", e => N[e[1]].px).attr("y2", e => N[e[1]].py)
+        .attr("stroke", e => (inGiant[e[0]] ? "#8a4f93" : C.border)).attr("stroke-width", .5).attr("stroke-opacity", .55);
+      hiG.selectAll("line").data(hl && E.some(e => e[2] < a && ((e[0] === hl[0] && e[1] === hl[1]) || (e[0] === hl[1] && e[1] === hl[0]))) ? [hl] : [])
+        .join("line").attr("x1", d => N[d[0]].px).attr("y1", d => N[d[0]].py).attr("x2", d => N[d[1]].px).attr("y2", d => N[d[1]].py)
+        .attr("stroke", C.yellow).attr("stroke-width", 2.5);
+      applyFocus();
+
+      const summary = document.getElementById("bbSummary"); summary.innerHTML = "";
+      const st = document.createElement("strong"); st.style.color = "var(--yellow)";
+      st.textContent = `Giant piece: ${bestN.toLocaleString("en-US")} of ${n.toLocaleString("en-US")} philosophers (${(100 * bestN / n).toFixed(1)}%)`;
+      summary.appendChild(st);
+      summary.appendChild(document.createTextNode(` · ${giantEdges.toLocaleString("en-US")} edges in it · ${kept.length.toLocaleString("en-US")} backbone edges in total`));
+    }
+
+    function applyFocus() {
+      nodes.attr("opacity", d => (focus !== null ? (d.c === focus ? 1 : .08) : inGiant[d.i] ? 1 : .22));
+      edgeG.selectAll("line").attr("stroke-opacity", e => focus !== null ? (N[e[0]].c === focus && N[e[1]].c === focus ? .8 : .04) : .55);
+    }
+
+    nodes.on("mouseenter click", (ev, d) => {
+        const comm = data.communities[d.c];
+        tip.show(ev, [
+          { text: d.name, strong: true },
+          { text: `school: ${comm.label}`, color: PAL[d.c] },
+          { text: `${d.era ? d.era + " · " : ""}strength ${d.s} · ${degNow[d.i]} backbone link${degNow[d.i] === 1 ? "" : "s"} at this α`, dim: true },
+          { text: inGiant[d.i] ? "In the giant piece." : "Cut off from the giant piece at this α.", dim: true },
+        ]);
+      })
+      .on("mousemove", tip.move).on("mouseleave", tip.hide);
+
+    const legend = document.getElementById("bbLegend");
+    data.communities.forEach((c, i) => {
+      const item = document.createElement("span"); item.className = "legend-item";
+      const dot = document.createElement("span"); dot.className = "legend-dot"; dot.style.background = PAL[i];
+      item.appendChild(dot); item.appendChild(document.createTextNode(`${c.label} (${c.n})`));
+      item.addEventListener("mouseenter", () => { focus = i; applyFocus(); });
+      item.addEventListener("mouseleave", () => { focus = null; applyFocus(); });
+      item.addEventListener("click", () => { focus = focus === i ? null : i; applyFocus(); });
+      legend.appendChild(item);
+    });
+
+    slider.addEventListener("input", render);
+    render();
+  }
+})();
+</script>
 
 </body>
 </html>

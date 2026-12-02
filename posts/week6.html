@@ -7,6 +7,7 @@
 <meta name="description" content="Week 6: TF-IDF cosine similarity on all 303 Marvel Wikipedia pages. Linked pages read alike (AUC 0.93), but once character names are removed, a female character's nearest pages are 57% female, against 20% in the corpus and 32% among her hyperlink neighbours.">
 <link rel="stylesheet" href="../assets/css/style.css">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 
 <meta property="og:type" content="article">
 <meta property="og:title" content="Week 6 — Take away the names and the text sorts the heroines | WebCrawl">
@@ -93,13 +94,30 @@
     </p>
 
     <figure>
-      <img src="../assets/img/fig_tfidf_names_gender.png" alt="Two panels. Left: mean TF-IDF cosine similarity falls with hop distance in the hyperlink network, from about 0.16 for linked pages to about 0.04 for pages three or more hops apart, both with and without names. Right: bar chart of the share of women among a female character's neighbours: 20 percent base rate, 32 percent among hyperlink neighbours, 46 percent among the five nearest TF-IDF pages with names, 57 percent without names, and 56 percent without names and gendered words. Shuffling gender within page-length deciles gives about 26 to 31 percent, with 95 percent bands topping out at 43 percent.">
+      <div class="degree-chart-card" id="w6Chart">
+        <p class="degree-chart-title">Text similarity against the hyperlink network</p>
+        <div class="degree-chart-panels">
+          <div class="degree-panel">
+            <h5 style="color:var(--cyan)">Pages that link also read alike</h5>
+            <svg class="degree-svg" id="w6DistSvg" viewBox="0 0 460 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mean TF-IDF cosine by hop distance, interactive"></svg>
+          </div>
+          <div class="degree-panel">
+            <h5 style="color:var(--hotpink)">Who sits next to a female character?</h5>
+            <svg class="degree-svg" id="w6BarSvg" viewBox="0 0 460 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Share of women among a female character's neighbours, interactive"></svg>
+          </div>
+        </div>
+        <p class="degree-chart-hint">Hover (or tap) a point to see the most similar pairs at that distance, or a bar to see what it counts.</p>
+        <div id="w6Tooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <noscript>
+        <img src="../assets/img/fig_tfidf_names_gender.png" alt="Two panels. Left: mean TF-IDF cosine similarity falls with hop distance in the hyperlink network, from about 0.16 for linked pages to about 0.04 for pages three or more hops apart, both with and without names. Right: bar chart of the share of women among a female character's neighbours: 20 percent base rate, 32 percent among hyperlink neighbours, 46 percent among the five nearest TF-IDF pages with names, 57 percent without names, and 56 percent without names and gendered words. Shuffling gender within page-length deciles gives about 26 to 31 percent, with 95 percent bands topping out at 43 percent.">
+      </noscript>
       <figcaption>
         Left: the closer two pages are in the network, the more alike they
         read. Right: for each of the 60 female characters we took her five
         nearest pages by TF-IDF and counted how many are also female. White
         markers show the same count after shuffling gender among pages of
-        similar length.
+        similar length (mean and 95% range).
       </figcaption>
     </figure>
 
@@ -145,6 +163,27 @@
       women, woman, sexual, wife, husband, daughter, queen and so on) and
       recomputed. The share barely moves, from 57% to 56%.
     </p>
+
+    <figure>
+      <div class="degree-chart-card" id="w6Explorer">
+        <p class="degree-chart-title">Pick a female character and compare her neighbours</p>
+        <div class="nb-controls">
+          <label for="w6Select">Character</label>
+          <select id="w6Select"></select>
+        </div>
+        <div class="nb-cols">
+          <div class="nb-col"><h5>Hyperlink neighbours</h5><div class="nb-share" id="w6ShareLinks"></div><div class="nb-chips" id="w6Links"></div></div>
+          <div class="nb-col"><h5>Top 5 by TF-IDF, with names</h5><div class="nb-share" id="w6ShareWith"></div><div class="nb-chips" id="w6With"></div></div>
+          <div class="nb-col"><h5>Top 5 by TF-IDF, no names</h5><div class="nb-share" id="w6ShareNo"></div><div class="nb-chips" id="w6No"></div></div>
+        </div>
+        <p class="degree-chart-hint"><span style="color:var(--hotpink)">Pink</span> = page about a woman, <span style="color:var(--cyan)">cyan</span> = about a man, grey = mixed pronouns. Small numbers are cosine similarity.</p>
+      </div>
+      <figcaption>
+        All 60 female characters are in the list. Try She-Hulk: once the
+        names go, Hulk drops out of her top 5. Or Jean Grey: Phoenix Force and
+        Rachel Summers drop out, and Scarlet Witch and She-Hulk come in.
+      </figcaption>
+    </figure>
 
     <h2>What we checked in the text</h2>
     <p>
@@ -215,6 +254,168 @@
     <span>02805 Social Graphs &amp; Interactions, DTU — Week 6</span>
   </div>
 </footer>
+
+<script>
+(function () {
+  const card = document.getElementById("w6Chart");
+  const tooltip = document.getElementById("w6Tooltip");
+  const C = { pink: "#ff2e9c", cyan: "#00e5ff", yellow: "#ffe14d", text: "#fdf1fb", dim: "#cba8c9", panel: "#1c0722", grid: "#3a1f3f" };
+  const short = n => n.replace(/ \((character|Marvel Comics|comics)\)$/, "");
+
+  fetch("../assets/data/week6_data.json").then(r => r.json()).then(data => {
+    drawDist(data); drawBars(data); initExplorer(data);
+  }).catch(err => {
+    console.error(err);
+    card.innerHTML = "<p style='color:var(--text-dim);font-size:.85rem;margin:0 0 12px;'>Couldn't load the interactive chart &mdash; showing the static version instead.</p>" +
+      "<img src='../assets/img/fig_tfidf_names_gender.png' style='max-width:100%;border-radius:14px;border:1px solid var(--border);' alt='TF-IDF similarity by network distance, and the share of women among female characters’ neighbours.'>";
+    const ex = document.getElementById("w6Explorer"); if (ex) ex.closest("figure").remove();
+  });
+
+  const VBW = 460, VBH = 380, M = { top: 14, right: 16, bottom: 46, left: 50 };
+  const PW = VBW - M.left - M.right, PH = VBH - M.top - M.bottom;
+
+  function frame(svgId) {
+    const svg = d3.select("#" + svgId); svg.selectAll("*").remove();
+    return svg.append("g").attr("transform", `translate(${M.left},${M.top})`);
+  }
+  function axisLabels(g, xl, yl) {
+    g.append("text").attr("class", "degree-axislabel").attr("x", PW / 2).attr("y", PH + 38).attr("text-anchor", "middle").text(xl);
+    g.append("text").attr("class", "degree-axislabel").attr("transform", "rotate(-90)").attr("x", -PH / 2).attr("y", -38).attr("text-anchor", "middle").text(yl);
+  }
+
+  // ---- tooltip helpers (textContent only) ----
+  function tt(ev, parts) {
+    tooltip.hidden = false; tooltip.innerHTML = "";
+    parts.forEach((p, i) => {
+      const el = document.createElement(p.strong ? "strong" : "span");
+      el.textContent = p.text;
+      if (p.dim) el.style.color = "var(--text-dim)";
+      if (p.color) el.style.color = p.color;
+      if (p.list) el.className = "tt-list";
+      tooltip.appendChild(el);
+      if (i < parts.length - 1 && !p.list) tooltip.appendChild(document.createElement("br"));
+    });
+    move(ev);
+  }
+  function move(ev) {
+    const r = card.getBoundingClientRect();
+    let x = ev.clientX - r.left + 14;
+    if (x > r.width - 260) x = ev.clientX - r.left - 270;
+    tooltip.style.left = Math.max(4, x) + "px";
+    tooltip.style.top = (ev.clientY - r.top + 10) + "px";
+  }
+  const hide = () => { tooltip.hidden = true; };
+
+  // ---- left: cosine by hop distance ----
+  function drawDist(data) {
+    const g = frame("w6DistSvg"), rows = data.byDist;
+    const x = d3.scalePoint().domain(rows.map(d => d.label)).range([0, PW]).padding(0.3);
+    const y = d3.scaleLinear().domain([0, 0.18]).range([PH, 0]);
+    g.append("g").attr("class", "degree-axis").attr("transform", `translate(0,${PH})`).call(d3.axisBottom(x).tickSizeOuter(0));
+    g.append("g").attr("class", "degree-axis").call(d3.axisLeft(y).ticks(6).tickSizeOuter(0));
+    g.append("g").selectAll("line").data(y.ticks(6)).join("line")
+      .attr("x1", 0).attr("x2", PW).attr("y1", d => y(d)).attr("y2", d => y(d)).attr("stroke", C.grid).attr("stroke-width", .5);
+    axisLabels(g, "hops between the two pages in the hyperlink network", "mean TF-IDF cosine similarity");
+    const series = [
+      { key: "withNames", label: `with names (AUC ${data.auc.withNames.toFixed(2)})`, color: C.cyan },
+      { key: "noNames", label: `no names (AUC ${data.auc.noNames.toFixed(2)})`, color: C.pink },
+    ];
+    series.forEach((s, si) => {
+      g.append("path").datum(rows).attr("class", "degree-line").attr("stroke", s.color)
+        .attr("d", d3.line().x(d => x(d.label)).y(d => y(d[s.key])));
+      const pt = g.selectAll(".pt" + si).data(rows).join("g").attr("class", "degree-pt")
+        .attr("transform", d => `translate(${x(d.label)},${y(d[s.key])})`);
+      pt.append(si ? "rect" : "circle").attr("class", "degree-marker").attr("fill", s.color)
+        .attr("r", 4.5).attr("x", -4.5).attr("y", -4.5).attr("width", 9).attr("height", 9);
+      pt.append("circle").attr("class", "degree-hit").attr("r", 12)
+        .on("mouseenter click", (ev, d) => tt(ev, [
+          { text: d.d === -1 ? "Not connected at all" : `${d.d} hop${d.d > 1 ? "s" : ""} apart`, strong: true },
+          { text: `${d.pairs.toLocaleString("en-US")} pairs · mean cosine ${d[s.key].toFixed(3)} (${s.key === "noNames" ? "no names" : "with names"})`, dim: true },
+          { text: "Most similar pairs here:", color: s.color },
+          { text: d[s.key + "Top"].map(p => `${short(p[0])} – ${short(p[1])} (${p[2].toFixed(2)})`).join("; "), list: true },
+        ]))
+        .on("mousemove", move).on("mouseleave", hide);
+    });
+    const lg = g.append("g").attr("transform", `translate(${PW - 190},6)`);
+    series.forEach((s, i) => {
+      lg.append("line").attr("x1", 0).attr("x2", 18).attr("y1", i * 16).attr("y2", i * 16).attr("stroke", s.color).attr("stroke-width", 2);
+      lg.append("text").attr("class", "degree-axislabel").attr("x", 24).attr("y", i * 16 + 3.5).text(s.label);
+    });
+  }
+
+  // ---- right: share of women among neighbours ----
+  function drawBars(data) {
+    const g = frame("w6BarSvg"), bars = data.bars;
+    const colors = [C.dim, C.cyan, C.yellow, C.pink, C.pink];
+    const lab1 = ["all pages", "hyperlink", "TF-IDF", "TF-IDF", "no names,"];
+    const lab2 = ["(base rate)", "neighbours", "with names", "no names", "no gendered"];
+    const x = d3.scaleBand().domain(bars.map((_, i) => i)).range([0, PW]).padding(0.28);
+    const y = d3.scaleLinear().domain([0, 0.7]).range([PH, 0]);
+    g.append("g").selectAll("line").data(y.ticks(7)).join("line")
+      .attr("x1", 0).attr("x2", PW).attr("y1", d => y(d)).attr("y2", d => y(d)).attr("stroke", C.grid).attr("stroke-width", .5);
+    g.append("g").attr("class", "degree-axis").call(d3.axisLeft(y).ticks(7, "%").tickSizeOuter(0));
+    const xa = g.append("g").attr("class", "degree-axis").attr("transform", `translate(0,${PH})`)
+      .call(d3.axisBottom(x).tickFormat(() => "").tickSizeOuter(0));
+    bars.forEach((b, i) => {
+      [lab1[i], lab2[i]].forEach((t, j) => g.append("text").attr("class", "degree-axislabel")
+        .attr("x", x(i) + x.bandwidth() / 2).attr("y", PH + 14 + j * 12).attr("text-anchor", "middle").text(t));
+    });
+    g.append("text").attr("class", "degree-axislabel").attr("transform", "rotate(-90)").attr("x", -PH / 2).attr("y", -38)
+      .attr("text-anchor", "middle").text("share of women among her neighbours");
+    const bw = x.bandwidth();
+    const grp = g.selectAll(".bar").data(bars).join("g");
+    grp.append("rect").attr("class", "w-bar").attr("x", (d, i) => x(i)).attr("width", d => d.null ? bw * 0.7 : bw)
+      .attr("y", d => y(d.value)).attr("height", d => PH - y(d.value)).attr("fill", (d, i) => colors[i]).attr("rx", 2);
+    grp.append("text").attr("class", "degree-axislabel").style("fill", C.text)
+      .attr("x", (d, i) => x(i) + (d.null ? bw * 0.35 : bw / 2)).attr("y", d => y(d.value) - 5).attr("text-anchor", "middle")
+      .text(d => Math.round(d.value * 100) + "%");
+    const nb = grp.filter(d => d.null);
+    nb.append("line").attr("x1", (d) => x(bars.indexOf(d)) + bw * 0.87).attr("x2", d => x(bars.indexOf(d)) + bw * 0.87)
+      .attr("y1", d => y(d.null[1])).attr("y2", d => y(d.null[2])).attr("stroke", C.text).attr("stroke-width", 1.4);
+    nb.append("circle").attr("cx", d => x(bars.indexOf(d)) + bw * 0.87).attr("cy", d => y(d.null[0])).attr("r", 3.5)
+      .attr("fill", C.panel).attr("stroke", C.text).attr("stroke-width", 1.4);
+    grp.append("rect").attr("class", "w-hit").attr("x", (d, i) => x(i) - 4).attr("width", bw + 8).attr("y", 0).attr("height", PH)
+      .on("mouseenter click", (ev, d) => {
+        grp.selectAll(".w-bar").classed("dim", b => b !== d);
+        const parts = [{ text: `${d.label}: ${(d.value * 100).toFixed(0)}% women`, strong: true }, { text: d.desc, list: true }];
+        if (d.null) parts.push({ text: `Shuffled within page-length deciles: ${(d.null[0] * 100).toFixed(0)}% (95% range ${(d.null[1] * 100).toFixed(0)}–${(d.null[2] * 100).toFixed(0)}%)`, dim: true });
+        tt(ev, parts);
+      })
+      .on("mousemove", move).on("mouseleave", () => { hide(); grp.selectAll(".w-bar").classed("dim", false); });
+  }
+
+  // ---- neighbour explorer ----
+  function initExplorer(data) {
+    const sel = document.getElementById("w6Select");
+    data.women.forEach((w, i) => {
+      const o = document.createElement("option"); o.value = i; o.textContent = w.name; sel.appendChild(o);
+    });
+    const start = data.women.findIndex(w => w.name === "She-Hulk");
+    sel.value = start >= 0 ? start : 0;
+    function chips(id, shareId, list, withScore) {
+      const box = document.getElementById(id); box.innerHTML = "";
+      list.forEach(n => {
+        const c = document.createElement("span");
+        c.className = "nb-chip " + (n[1] === "F" ? "F" : n[1] === "M" ? "M" : "U");
+        c.textContent = short(n[0]);
+        if (withScore) { const s = document.createElement("small"); s.textContent = n[2].toFixed(2); c.appendChild(s); }
+        box.appendChild(c);
+      });
+      const f = list.filter(n => n[1] === "F").length;
+      const share = document.getElementById(shareId); share.innerHTML = "";
+      const st = document.createElement("strong"); st.textContent = `${f} of ${list.length}`;
+      share.appendChild(st); share.appendChild(document.createTextNode(" are women"));
+    }
+    function render() {
+      const w = data.women[+sel.value];
+      chips("w6Links", "w6ShareLinks", w.links, false);
+      chips("w6With", "w6ShareWith", w.withNames, true);
+      chips("w6No", "w6ShareNo", w.noNames, true);
+    }
+    sel.addEventListener("change", render); render();
+  }
+})();
+</script>
 
 </body>
 </html>

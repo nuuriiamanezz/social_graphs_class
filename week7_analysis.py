@@ -143,3 +143,28 @@ a2.set_xlabel('NMI  (1 = identical grouping)')
 a2.set_title('Who agrees with whom, and with itself', color=TX, pad=10)
 a2.grid(True, axis='x', color=GR, lw=.5, alpha=.6)
 fig.tight_layout(); fig.savefig('assets/img/fig_three_groupings.png')
+
+# ---------- data for the interactive chart in posts/week7.html
+import json
+def nice(n): return n.replace('_', ' ')
+out = {'rows': [], 'cols': [], 'cells': [], 'bars': [], 'shuffled': round(float(null), 4)}
+for r, l in zip(rows, row_lab):
+    mem = [n for n, x in zip(names, net) if x == r]
+    out['rows'].append({'label': l, 'n': len(mem), 'hubs': [nice(n) for n in sorted(mem, key=lambda n: -U.degree(n))[:6]]})
+for c, l in enumerate(col_lab):
+    ix = np.where(embc == c)[0]; o = ix[np.argsort(-emb[ix] @ emb[ix].mean(0))]
+    out['cols'].append({'label': l.replace('\n', ' '), 'n': int(len(ix)), 'central': [nice(names[i]) for i in o[:6]],
+                        'female': round(float((g[ix] == 'F').mean()), 2)})
+for ri, r in enumerate(rows):
+    for c in range(K):
+        mem = sorted(nice(n) for n, a, b in zip(names, net, embc) if a == r and b == c)
+        if mem: out['cells'].append({'r': ri, 'c': c, 'pages': mem})
+desc = {'network\n(Louvain)': 'Louvain on the hyperlinks, seed 42 against seeds 1 and 2.',
+        'words\n(LDA)': 'LDA with 7 topics, seed 0 against seeds 1 and 2. One topic takes 157 of 303 pages.',
+        'embeddings\n(k-means)': 'k-means (k = 7) on MiniLM page vectors, seed 0 against seeds 1 and 2.',
+        'links vs\nembeddings': 'Louvain communities against embedding clusters (isolates left out).',
+        'links vs\nwords': 'Louvain communities against top LDA topic.',
+        'words vs\nembeddings': 'Top LDA topic against embedding cluster.'}
+for k, v in list(stab.items()) + list(agree.items()):
+    out['bars'].append({'label': k.replace('\n', ' '), 'value': round(float(v), 4), 'group': 'self' if k in stab else 'cross', 'desc': desc[k]})
+json.dump(out, open('assets/data/week7_data.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

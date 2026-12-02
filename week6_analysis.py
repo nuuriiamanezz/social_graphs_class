@@ -129,3 +129,35 @@ a2.set_title(f'Remove the names and the text sorts by gender  ({(g == "F").sum()
 a2.legend(frameon=False, fontsize=9, loc='upper left')
 for ax in (a1, a2): ax.grid(True, axis='y', color=GR, lw=.5, alpha=.6)
 fig.tight_layout(); fig.savefig('assets/img/fig_tfidf_names_gender.png')
+
+# ---------------- data for the interactive charts in posts/week6.html ----------------
+import json
+def nice(n): return n.replace('_', ' ')
+out = {'byDist': [], 'bars': [], 'women': []}
+for d in ds:
+    sel = np.where(dist == d)[0]
+    row = {'d': d, 'label': 'none' if d == -1 else str(d), 'pairs': int(len(sel))}
+    for k, key in [('words', 'withNames'), ('no names', 'noNames')]:
+        s = variants[k][2][iu]; row[key] = round(float(np.nanmean(s[sel])), 4)
+        top = sel[np.argsort(-s[sel])[:3]]
+        row[key + 'Top'] = [[nice(names[iu[0][t]]), nice(names[iu[1][t]]), round(float(s[t]), 3)] for t in top]
+    out['byDist'].append(row)
+out['auc'] = {'withNames': round(res['words']['auc'], 3), 'noNames': round(res['no names']['auc'], 3)}
+bar_info = [('all pages (base rate)', base, None, 'Share of the 303 pages that are about a woman.'),
+            ('hyperlink neighbours', net_share, None, 'Of all the pages a female character links to or is linked from, the share that are about women.'),
+            ('TF-IDF with names', res['words']['fshare'], 'words', 'Her five most similar pages by TF-IDF, names kept.'),
+            ('TF-IDF no names', res['no names']['fshare'], 'no names', 'Her five most similar pages once every capitalised name is dropped.'),
+            ('no names, no gendered words', res['no names, no gendered words']['fshare'], 'no names, no gendered words',
+             'As before, also dropping 41 words such as female, women, wife and queen.')]
+for lab, val, k, desc in bar_info:
+    b = {'label': lab, 'value': round(float(val), 4), 'desc': desc}
+    if k: b['null'] = [round(float(x), 4) for x in (res[k]['null'].mean(), *np.percentile(res[k]['null'], [2.5, 97.5]))]
+    out['bars'].append(b)
+gender = dict(zip(names, g))
+def nbrs(S, i): return [[nice(names[j]), str(g[j]), round(float(S[i, j]), 3)] for j in np.argsort(-np.nan_to_num(S[i], nan=-1))[:5]]
+for i, n in enumerate(names):
+    if g[i] != 'F': continue
+    out['women'].append({'name': nice(n), 'withNames': nbrs(variants['words'][2], i), 'noNames': nbrs(variants['no names'][2], i),
+                         'links': sorted([[nice(m), str(gender[m])] for m in U[n]], key=lambda x: x[0])})
+out['women'].sort(key=lambda w: w['name'])
+json.dump(out, open('assets/data/week6_data.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

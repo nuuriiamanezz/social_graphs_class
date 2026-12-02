@@ -7,6 +7,8 @@
 <meta name="description" content="Week 3: paths, centrality with a degree-preserving null-model check, mixing patterns, and cliques on the Marvel hyperlink network — Spider-Man's 3-hop reach, a two-link broker that outranks its own degree, and teams that overwhelmingly stick to their own kind.">
 <link rel="stylesheet" href="../assets/css/style.css">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="../assets/js/wc-charts.js"></script>
 
 <meta property="og:type" content="article">
 <meta property="og:title" content="Week 3 — Three degrees of Spider-Man | WebCrawl">
@@ -70,7 +72,20 @@
     </p>
 
     <figure>
+      <div class="degree-chart-card" id="hopsChart">
+        <p class="degree-chart-title">How many hops from&hellip;</p>
+        <div class="nb-controls">
+          <label for="hopsSelect">Start from</label>
+          <select id="hopsSelect"></select>
+        </div>
+        <svg class="centrality-svg" id="hopsSvg" viewBox="0 0 820 400" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Number of characters at each shortest-path distance from the chosen character, interactive"></svg>
+        <p class="degree-chart-hint" id="hopsSummary"></p>
+        <p class="degree-chart-hint">Pick any of the 277 characters in the giant component; hover (or tap) a bar to see who sits at that distance.</p>
+        <div id="hopsTooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <noscript>
       <img src="../assets/img/fig_six_degrees.png" alt="Bar chart of shortest-path distance from Spider-Man to every other character in the giant component: 106 characters at distance 1, 152 at distance 2, and 18 at distance 3, with none farther away.">
+      </noscript>
       <figcaption>
         Every one of the 276 other characters in Spider-Man's component is within 3 hops
         of him. No one needs six degrees to reach the network's biggest hub.
@@ -214,6 +229,89 @@
     <span>02805 Social Graphs &amp; Interactions, DTU — Week 3</span>
   </div>
 </footer>
+
+<script>
+(function () {
+  const card = document.getElementById("hopsChart");
+  if (!card) return;
+  const STATIC = "../assets/img/fig_six_degrees.png";
+  if (!window.d3 || !window.WC) {
+    card.innerHTML = "<img src='" + STATIC + "' style='max-width:100%;border-radius:14px;' alt='Hops from Spider-Man to every other character.'>";
+    return;
+  }
+  const C = WC.COLORS, tip = WC.tooltip(card, document.getElementById("hopsTooltip"));
+
+  fetch("../assets/data/explore_data.json").then(r => r.json()).then(init).catch(err => {
+    console.error(err);
+    WC.fallback(card, STATIC, "Bar chart of shortest-path distance from Spider-Man to every other character in the giant component.");
+  });
+
+  function init(data) {
+    const nbrs = new Map(data.nodes.map(n => [n.id, new Set()]));
+    data.edges.forEach(e => { if (e.s !== e.t) { nbrs.get(e.s).add(e.t); nbrs.get(e.t).add(e.s); } });
+    const name = new Map(data.nodes.map(n => [n.id, n.name]));
+    const bfs = src => {
+      const dist = new Map([[src, 0]]), q = [src];
+      for (let i = 0; i < q.length; i++) for (const m of nbrs.get(q[i])) if (!dist.has(m)) { dist.set(m, dist.get(q[i]) + 1); q.push(m); }
+      return dist;
+    };
+    // giant component = the component of the biggest hub
+    const hub = data.nodes.reduce((a, b) => (nbrs.get(b.id).size > nbrs.get(a.id).size ? b : a)).id;
+    const gc = [...bfs(hub).keys()].sort((a, b) => name.get(a).localeCompare(name.get(b)));
+
+    const sel = document.getElementById("hopsSelect");
+    gc.forEach(id => { const o = document.createElement("option"); o.value = id; o.textContent = WC.short(name.get(id)); sel.appendChild(o); });
+    sel.value = hub;
+
+    const M = { top: 24, right: 20, bottom: 46, left: 56 }, W = 820 - M.left - M.right, H = 400 - M.top - M.bottom;
+    const svg = d3.select("#hopsSvg"), g = svg.append("g").attr("transform", `translate(${M.left},${M.top})`);
+    const x = d3.scaleBand().domain(d3.range(1, 8)).range([0, W]).padding(0.22);
+    const y = d3.scaleLinear().range([H, 0]);
+    const gridG = g.append("g"), yAxisG = g.append("g").attr("class", "degree-axis");
+    g.append("g").attr("class", "degree-axis").attr("transform", `translate(0,${H})`).call(d3.axisBottom(x).tickSizeOuter(0));
+    g.append("text").attr("class", "degree-axislabel").attr("x", W / 2).attr("y", H + 36).attr("text-anchor", "middle").text("shortest-path distance (hops)");
+    g.append("text").attr("class", "degree-axislabel").attr("transform", "rotate(-90)").attr("x", -H / 2).attr("y", -42).attr("text-anchor", "middle").text("number of characters");
+    const barsG = g.append("g");
+
+    function render() {
+      const src = sel.value, dist = bfs(src);
+      const groups = d3.range(1, 8).map(h => ({ h, ids: [...dist].filter(([, d]) => d === h).map(([id]) => id) }));
+      const ecc = d3.max(groups.filter(d => d.ids.length), d => d.h);
+      const avg = d3.mean([...dist.values()].filter(d => d > 0));
+      y.domain([0, Math.max(160, d3.max(groups, d => d.ids.length) * 1.1)]).nice();
+      gridG.selectAll("line").data(y.ticks(6)).join("line").attr("x1", 0).attr("x2", W)
+        .attr("y1", d => y(d)).attr("y2", d => y(d)).attr("stroke", C.grid).attr("stroke-width", .5);
+      yAxisG.transition().duration(400).call(d3.axisLeft(y).ticks(6).tickSizeOuter(0));
+      const grp = barsG.selectAll("g.hop").data(groups, d => d.h).join(enter => {
+        const e = enter.append("g").attr("class", "hop");
+        e.append("rect").attr("class", "w-bar").attr("rx", 2).attr("x", d => x(d.h)).attr("width", x.bandwidth()).attr("y", H).attr("height", 0);
+        e.append("text").attr("class", "degree-axislabel").style("fill", C.text).style("font-size", "12px").attr("text-anchor", "middle")
+          .attr("x", d => x(d.h) + x.bandwidth() / 2);
+        e.append("rect").attr("class", "w-hit").attr("x", d => x(d.h)).attr("width", x.bandwidth()).attr("y", 0).attr("height", H);
+        return e;
+      });
+      grp.select(".w-bar").transition().duration(400)
+        .attr("y", d => y(d.ids.length)).attr("height", d => H - y(d.ids.length))
+        .attr("fill", d => d.h === ecc ? C.yellow : C.pink);
+      grp.select("text").transition().duration(400).attr("y", d => y(d.ids.length) - 6).text(d => d.ids.length || "");
+      grp.select(".w-hit").on("mouseenter click", (ev, d) => {
+          if (!d.ids.length) { tip.hide(); return; }
+          const names = d.ids.map(id => WC.short(name.get(id))).sort((a, b) => a.localeCompare(b));
+          const shown = names.slice(0, 30);
+          tip.show(ev, [{ text: `${d.ids.length} character${d.ids.length > 1 ? "s" : ""} ${d.h} hop${d.h > 1 ? "s" : ""} away`, strong: true },
+                        { text: shown.join(", ") + (names.length > shown.length ? `, +${names.length - shown.length} more` : ""), list: true }]);
+        })
+        .on("mousemove", tip.move).on("mouseleave", tip.hide);
+      const summary = document.getElementById("hopsSummary"); summary.innerHTML = "";
+      const st = document.createElement("strong"); st.style.color = "var(--yellow)";
+      st.textContent = `${WC.short(name.get(src))} reaches all ${dist.size - 1} others within ${ecc} hop${ecc > 1 ? "s" : ""}`;
+      summary.appendChild(st);
+      summary.appendChild(document.createTextNode(` · average distance ${avg.toFixed(2)} · ${nbrs.get(src).size} direct links`));
+    }
+    sel.addEventListener("change", render); render();
+  }
+})();
+</script>
 
 </body>
 </html>

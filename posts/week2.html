@@ -7,6 +7,8 @@
 <meta name="description" content="Week 2, part 1: building an Erdős–Rényi random-graph baseline matched to the Marvel hyperlink network — degree distributions, the giant-component phase transition, and what a coin-flip model can't reproduce.">
 <link rel="stylesheet" href="../assets/css/style.css">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="../assets/js/wc-charts.js"></script>
 
 <meta property="og:type" content="article">
 <meta property="og:title" content="Week 2 — Coin flips don't make Spider-Man | WebCrawl">
@@ -145,11 +147,28 @@
     </p>
 
     <figure>
-      <img src="../assets/img/fig_friendship_paradox.png" alt="Left panel: bar chart comparing average degree (10.0) to average neighbor degree (24.2). Right panel: scatter plot of each character's degree against their neighbors' average degree, with most points sitting above the y=x parity line, showing 87.4% of characters have more-popular neighbors.">
+      <div class="degree-chart-card" id="fpChart">
+        <p class="degree-chart-title">Your friends have more friends than you</p>
+        <div class="degree-chart-panels">
+          <div class="degree-panel" style="max-width:300px;">
+            <h5 style="color:var(--yellow)">The headline gap</h5>
+            <svg class="degree-svg" id="fpBarSvg" viewBox="0 0 300 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Average degree against average neighbour degree, interactive"></svg>
+          </div>
+          <div class="degree-panel" style="max-width:520px;">
+            <h5 style="color:var(--hotpink)">Every character, own degree vs. neighbours'</h5>
+            <svg class="degree-svg" id="fpScatterSvg" viewBox="0 0 520 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Each character's degree against their neighbours' average degree, log-log, interactive"></svg>
+          </div>
+        </div>
+        <p class="degree-chart-hint">Hover (or tap) a dot to see the character and their best-connected neighbours.</p>
+        <div id="fpTooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <noscript>
+        <img src="../assets/img/fig_friendship_paradox.png" alt="Left panel: bar chart comparing average degree (10.0) to average neighbor degree (24.2). Right panel: scatter plot of each character's degree against their neighbors' average degree, with most points sitting above the y=x parity line, showing 87.4% of characters have more-popular neighbors.">
+      </noscript>
       <figcaption>
         Left: the headline gap. Right: each character's own degree vs. their neighbors'
-        average degree &mdash; the cyan dashed line is where the two would be equal.
-        Almost everyone sits above it.
+        average degree, on log axes &mdash; the cyan dashed line is where the two would be
+        equal. Almost everyone sits above it (pink); the few below it (cyan) are the hubs.
       </figcaption>
     </figure>
 
@@ -183,6 +202,92 @@
     <span>02805 Social Graphs &amp; Interactions, DTU — Week 2</span>
   </div>
 </footer>
+
+<script>
+(function () {
+  const card = document.getElementById("fpChart");
+  if (!card) return;
+  if (!window.d3 || !window.WC) {
+    card.innerHTML = "<img src='../assets/img/fig_friendship_paradox.png' style='max-width:100%;border-radius:14px;' alt='Friendship paradox: average degree vs. average neighbour degree.'>";
+    return;
+  }
+  const C = WC.COLORS, tip = WC.tooltip(card, document.getElementById("fpTooltip"));
+
+  fetch("../assets/data/explore_data.json").then(r => r.json()).then(draw).catch(err => {
+    console.error(err);
+    WC.fallback(card, "../assets/img/fig_friendship_paradox.png", "Average degree vs. average neighbour degree, and each character's degree against their neighbours' average.");
+  });
+
+  function draw(data) {
+    // undirected simple graph from the shared snapshot (same as the week 2 notebook)
+    const nbrs = new Map(data.nodes.map(n => [n.id, new Set()]));
+    data.edges.forEach(e => { if (e.s !== e.t) { nbrs.get(e.s).add(e.t); nbrs.get(e.t).add(e.s); } });
+    const name = new Map(data.nodes.map(n => [n.id, n.name]));
+    const deg = id => nbrs.get(id).size;
+    const pts = data.nodes.filter(n => deg(n.id) > 0).map(n => {
+      const ns = [...nbrs.get(n.id)];
+      return { id: n.id, name: n.name, k: deg(n.id), nk: d3.mean(ns, deg),
+               top: ns.sort((a, b) => deg(b) - deg(a)).slice(0, 4).map(m => `${WC.short(name.get(m))} (${deg(m)})`) };
+    });
+    const meanK = d3.mean(pts, p => p.k), meanNK = d3.mean(pts, p => p.nk);
+    const share = d3.mean(pts, p => p.nk > p.k ? 1 : 0);
+    drawBars(meanK, meanNK, share);
+    drawScatter(pts, share);
+  }
+
+  function drawBars(meanK, meanNK, share) {
+    const M = { top: 20, right: 10, bottom: 46, left: 44 }, W = 300 - M.left - M.right, H = 380 - M.top - M.bottom;
+    const g = d3.select("#fpBarSvg").append("g").attr("transform", `translate(${M.left},${M.top})`);
+    const bars = [
+      { label: ["average", "degree"], v: meanK, c: C.cyan, desc: "Mean number of links per character (isolates left out)." },
+      { label: ["average", "neighbour degree"], v: meanNK, c: C.pink, desc: "For each character, the mean degree of their neighbours, then averaged over all characters." },
+    ];
+    const x = d3.scaleBand().domain([0, 1]).range([0, W]).padding(0.3);
+    const y = d3.scaleLinear().domain([0, 28]).range([H, 0]);
+    WC.gridY(g, y, W, 7);
+    g.append("g").attr("class", "degree-axis").call(d3.axisLeft(y).ticks(7).tickSizeOuter(0));
+    g.append("g").attr("class", "degree-axis").attr("transform", `translate(0,${H})`).call(d3.axisBottom(x).tickFormat(() => "").tickSizeOuter(0));
+    const grp = g.selectAll(".b").data(bars).join("g");
+    grp.append("rect").attr("class", "w-bar").attr("x", (d, i) => x(i)).attr("width", x.bandwidth())
+      .attr("y", d => y(d.v)).attr("height", d => H - y(d.v)).attr("fill", d => d.c).attr("rx", 2);
+    grp.append("text").attr("class", "degree-axislabel").style("fill", C.text).style("font-size", "12px")
+      .attr("x", (d, i) => x(i) + x.bandwidth() / 2).attr("y", d => y(d.v) - 6).attr("text-anchor", "middle").text(d => d.v.toFixed(1));
+    bars.forEach((b, i) => b.label.forEach((t, j) => g.append("text").attr("class", "degree-axislabel")
+      .attr("x", x(i) + x.bandwidth() / 2).attr("y", H + 15 + j * 12).attr("text-anchor", "middle").text(t)));
+    grp.append("rect").attr("class", "w-hit").attr("x", (d, i) => x(i)).attr("width", x.bandwidth()).attr("y", 0).attr("height", H)
+      .on("mouseenter click", (ev, d) => tip.show(ev, [{ text: d.v.toFixed(1), strong: true }, { text: d.desc, list: true },
+        { text: `${(share * 100).toFixed(1)}% of characters have neighbours who are better connected than they are.`, dim: true }]))
+      .on("mousemove", tip.move).on("mouseleave", tip.hide);
+  }
+
+  function drawScatter(pts, share) {
+    const M = { top: 14, right: 16, bottom: 46, left: 50 }, W = 520 - M.left - M.right, H = 380 - M.top - M.bottom;
+    const g = d3.select("#fpScatterSvg").append("g").attr("transform", `translate(${M.left},${M.top})`);
+    const x = d3.scaleLog().domain([0.8, 130]).range([0, W]);
+    const y = d3.scaleLog().domain([0.8, 130]).range([H, 0]);
+    WC.axes(g, x, y, W, H, "own degree (number of links)", "neighbours' average degree", { xFormat: "~s", yFormat: "~s" });
+    g.append("line").attr("x1", x(0.8)).attr("y1", y(0.8)).attr("x2", x(130)).attr("y2", y(130))
+      .attr("stroke", C.cyan).attr("stroke-dasharray", "5 4").attr("stroke-width", 1.5);
+    g.append("text").attr("class", "degree-axislabel").style("fill", C.cyan).attr("x", x(70)).attr("y", y(90)).attr("text-anchor", "end").text("equal");
+    g.append("text").attr("class", "degree-axislabel").style("fill", C.pink).attr("x", 8).attr("y", 12)
+      .text(`above the line: ${(share * 100).toFixed(1)}% of characters`);
+    const rng = d3.randomLcg(7), jit = () => Math.pow(10, (rng() - 0.5) * 0.06);
+    pts.forEach(p => { p.kx = p.k * jit(); });
+    const pt = g.selectAll(".degree-pt").data(pts).join("g").attr("class", "degree-pt")
+      .attr("transform", p => `translate(${x(p.kx)},${y(p.nk)})`);
+    pt.append("circle").attr("class", "degree-marker").attr("r", 3.6)
+      .attr("fill", p => p.nk > p.k ? C.pink : C.cyan).attr("fill-opacity", .8).style("stroke-width", "1px");
+    pt.append("circle").attr("class", "degree-hit").attr("r", 7)
+      .on("mouseenter click", (ev, p) => tip.show(ev, [
+        { text: WC.short(p.name), strong: true },
+        { text: `degree ${p.k} · neighbours average ${p.nk.toFixed(1)}`, dim: true },
+        { text: p.nk > p.k ? "Their friends are better connected than they are." : "Better connected than their average friend.", color: p.nk > p.k ? C.pink : C.cyan },
+        { text: "Best-connected neighbours: " + p.top.join(", "), list: true },
+      ]))
+      .on("mousemove", tip.move).on("mouseleave", tip.hide);
+  }
+})();
+</script>
 
 </body>
 </html>

@@ -43,3 +43,11 @@ a2.set(xscale='log',yscale='log',xlabel='page length N (tokens)',ylabel='vocabul
 a2.set_title('…but not a richer vocabulary: one Heaps curve fits all',color=TX,pad=10); a2.legend(frameon=False,loc='upper left',fontsize=10)
 for ax in (a1,a2): ax.grid(True,which='major',color=GR,lw=.5,alpha=.6)
 fig.tight_layout(); fig.savefig('assets/img/fig_fame_vs_words.png'); print(rho,s,b,10**a,r*r,fam.sum())
+
+# data for the interactive version of the figure in posts/week5.html
+import json
+resid=np.log10(df.types)-(a+b*lt)
+json.dump({'rho':round(float(rho),3),'slope':round(float(s),3),'intercept':round(float(i),4),'heapsK':round(float(10**a),3),'heapsB':round(float(b),3),'r2':round(float(r*r),4),
+  'pages':[{'name':n.replace('_',' '),'indeg':int(k),'outdeg':int(o),'tokens':int(t),'types':int(v),'resid':round(float(e),4)}
+           for n,k,o,t,v,e in zip(df.node,df.indeg,df.outdeg,df.tokens,df.types,resid)]},
+  open('assets/data/week5_data.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))

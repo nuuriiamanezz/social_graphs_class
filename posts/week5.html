@@ -7,6 +7,8 @@
 <meta name="description" content="Week 5: we joined the Marvel hyperlink network to the text of all 303 Wikipedia pages. In-degree predicts page length (Spearman 0.75), but once you account for Heaps' law, famous pages are no richer in vocabulary than obscure ones.">
 <link rel="stylesheet" href="../assets/css/style.css">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="../assets/js/wc-charts.js"></script>
 
 <meta property="og:type" content="article">
 <meta property="og:title" content="Week 5 — Fame buys words, not vocabulary | WebCrawl">
@@ -84,12 +86,35 @@
     </p>
 
     <figure>
+      <div class="degree-chart-card" id="fameChart">
+        <p class="degree-chart-title">303 Marvel pages: fame, length and vocabulary</p>
+        <div class="nb-controls">
+          <label for="fameFind">Find a character</label>
+          <input id="fameFind" list="fameNames" placeholder="e.g. Quasar" style="background:var(--bg-panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-family:inherit;">
+          <datalist id="fameNames"></datalist>
+        </div>
+        <div class="degree-chart-panels">
+          <div class="degree-panel">
+            <h5 style="color:var(--hotpink)">Fame buys length</h5>
+            <svg class="degree-svg" id="fameLeftSvg" viewBox="0 0 460 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="In-degree against page length, log-log, interactive"></svg>
+          </div>
+          <div class="degree-panel">
+            <h5 style="color:var(--cyan)">&hellip;but one Heaps curve fits all</h5>
+            <svg class="degree-svg" id="fameRightSvg" viewBox="0 0 460 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Page length against vocabulary, log-log, interactive"></svg>
+          </div>
+        </div>
+        <p class="degree-chart-hint">Hover (or tap) a page in either panel and it lights up in both.</p>
+        <div id="fameTooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <noscript>
       <img src="../assets/img/fig_fame_vs_words.png" alt="Two log-log scatter plots of the 303 Marvel character pages. Left: in-degree plus one against page length in tokens, rising with Spearman correlation 0.75, with Spider-Man, Hulk, Scarlet Witch, Betsy Braddock, Quasar and Helix labelled. Right: page length against number of distinct word types, where all pages, famous in pink and obscure in cyan, fall on a single Heaps' law line with exponent 0.77 and R squared 0.993.">
+      </noscript>
       <figcaption>
         Left: more incoming links, longer page. Right: vocabulary against
-        length for the same pages. Famous pages (pink) and obscure ones (cyan)
-        sit on the same Heaps curve, so the famous ones are further along it,
-        not above it.
+        length for the same pages. Famous pages (pink, in-degree 8+) and
+        obscure ones (cyan) sit on the same Heaps curve, so the famous ones are
+        further along it, not above it. Try Quasar (famous, short) or Betsy
+        Braddock (long, few links).
       </figcaption>
     </figure>
 
@@ -197,6 +222,98 @@
     <span>02805 Social Graphs &amp; Interactions, DTU — Week 5</span>
   </div>
 </footer>
+
+<script>
+(function () {
+  const card = document.getElementById("fameChart");
+  if (!card) return;
+  const STATIC = "../assets/img/fig_fame_vs_words.png";
+  if (!window.d3 || !window.WC) {
+    card.innerHTML = "<img src='" + STATIC + "' style='max-width:100%;border-radius:14px;' alt='Fame against page length and vocabulary.'>";
+    return;
+  }
+  const C = WC.COLORS, tip = WC.tooltip(card, document.getElementById("fameTooltip"));
+  const VBW = 460, VBH = 380, M = { top: 14, right: 16, bottom: 46, left: 52 };
+  const W = VBW - M.left - M.right, H = VBH - M.top - M.bottom;
+
+  fetch("../assets/data/week5_data.json").then(r => r.json()).then(draw).catch(err => {
+    console.error(err);
+    WC.fallback(card, STATIC, "Two log-log scatter plots: in-degree against page length, and page length against vocabulary.");
+  });
+
+  function draw(data) {
+    const pages = data.pages;
+    const rng = d3.randomLcg(1);
+    pages.forEach(p => { p.fam = p.indeg >= 8; p.jx = (p.indeg + 1) * Math.pow(10, (rng() - 0.5) * 0.07); });
+    const all = [];
+
+    function panel(svgId, x, y, px, py, xl, yl, extras) {
+      const g = d3.select("#" + svgId).append("g").attr("transform", `translate(${M.left},${M.top})`);
+      WC.axes(g, x, y, W, H, xl, yl, { xFormat: "~s", yFormat: "~s", yLabelOffset: 42 });
+      extras(g);
+      const pt = g.selectAll(".degree-pt").data(pages).join("g").attr("class", "degree-pt")
+        .attr("transform", p => `translate(${x(px(p))},${y(py(p))})`);
+      pt.append("circle").attr("class", "degree-marker").attr("r", 3.4).style("stroke-width", "1px")
+        .attr("fill", p => p.fam ? C.pink : C.cyan).attr("fill-opacity", .75);
+      pt.append("circle").attr("class", "degree-hit").attr("r", 6)
+        .on("mouseenter click", (ev, p) => { highlight(p); show(ev, p); })
+        .on("mousemove", tip.move).on("mouseleave", () => { tip.hide(); highlight(null); });
+      all.push(pt);
+      return g;
+    }
+
+    const left = panel("fameLeftSvg", d3.scaleLog().domain([0.8, 130]).range([0, W]), d3.scaleLog().domain([150, 20000]).range([H, 0]),
+      p => p.jx, p => p.tokens, "in-degree + 1 (pages in the category linking here)", "page length (tokens)", g => {
+        const x = d3.scaleLog().domain([0.8, 130]).range([0, W]), y = d3.scaleLog().domain([150, 20000]).range([H, 0]);
+        const f = k => Math.pow(10, data.intercept) * Math.pow(k, data.slope);
+        g.append("line").attr("x1", x(1)).attr("y1", y(f(1))).attr("x2", x(110)).attr("y2", y(f(110)))
+          .attr("stroke", C.yellow).attr("stroke-dasharray", "5 4").attr("stroke-width", 1.5);
+        g.append("text").attr("class", "degree-axislabel").style("fill", C.yellow).attr("x", 6).attr("y", 10)
+          .text(`Spearman ρ = ${data.rho.toFixed(2)}`);
+      });
+    const right = panel("fameRightSvg", d3.scaleLog().domain([150, 20000]).range([0, W]), d3.scaleLog().domain([90, 6000]).range([H, 0]),
+      p => p.tokens, p => p.types, "page length N (tokens)", "vocabulary V (distinct words)", g => {
+        const x = d3.scaleLog().domain([150, 20000]).range([0, W]), y = d3.scaleLog().domain([90, 6000]).range([H, 0]);
+        const f = n => data.heapsK * Math.pow(n, data.heapsB);
+        g.append("line").attr("x1", x(170)).attr("y1", y(f(170))).attr("x2", x(16000)).attr("y2", y(f(16000)))
+          .attr("stroke", C.yellow).attr("stroke-dasharray", "5 4").attr("stroke-width", 1.5);
+        g.append("text").attr("class", "degree-axislabel").style("fill", C.yellow).attr("x", 6).attr("y", 10)
+          .text(`Heaps fit: V = ${data.heapsK.toFixed(1)}·N^${data.heapsB.toFixed(2)} (R² = ${data.r2.toFixed(3)})`);
+      });
+
+    function highlight(p) {
+      all.forEach(pt => {
+        pt.select(".degree-marker").attr("r", d => d === p ? 7 : 3.4)
+          .attr("fill-opacity", d => !p || d === p ? .75 : .18)
+          .style("stroke", d => d === p ? C.yellow : null).style("stroke-width", d => d === p ? "2px" : "1px");
+        if (p) pt.filter(d => d === p).raise();
+      });
+    }
+    function show(ev, p) {
+      const r = p.resid;
+      tip.show(ev, [
+        { text: WC.short(p.name), strong: true },
+        { text: `${p.indeg} incoming links · ${p.outdeg} outgoing`, dim: true },
+        { text: `${p.tokens.toLocaleString("en-US")} tokens · ${p.types.toLocaleString("en-US")} distinct words · type–token ratio ${(p.types / p.tokens).toFixed(2)}`, dim: true },
+        { text: `${Math.abs(r) < 0.02 ? "on" : r > 0 ? "above" : "below"} the Heaps curve (${r >= 0 ? "+" : ""}${r.toFixed(3)} in log10)`, color: C.yellow },
+      ]);
+    }
+
+    // find-a-character box
+    const input = document.getElementById("fameFind"), list = document.getElementById("fameNames");
+    pages.map(p => WC.short(p.name)).sort().forEach(n => { const o = document.createElement("option"); o.value = n; list.appendChild(o); });
+    input.addEventListener("input", () => {
+      const v = input.value.trim().toLowerCase();
+      const p = pages.find(q => WC.short(q.name).toLowerCase() === v);
+      highlight(p || null);
+      if (p) {
+        const node = all[0].filter(d => d === p).node(), b = node.getBoundingClientRect();
+        show({ clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }, p);
+      } else tip.hide();
+    });
+  }
+})();
+</script>
 
 </body>
 </html>

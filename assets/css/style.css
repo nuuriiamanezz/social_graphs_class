@@ -481,3 +481,33 @@ table.stat-table td.num{ color:var(--cyan); font-variant-numeric: tabular-nums; 
 .legend-item{ display:flex; align-items:center; gap:6px; font-size:.78rem; color:var(--text-dim); cursor:default; transition:color .15s; }
 .legend-item:hover{ color:var(--text); }
 .legend-dot{ width:10px; height:10px; border-radius:50%; display:inline-block; }
+
+/* ---------- interactive charts (weeks 6-7) ---------- */
+.w-hit{ fill:transparent; cursor:pointer; }
+.w-bar{ transition:opacity .15s; }
+.w-bar.dim{ opacity:.35; }
+.w-cell{ cursor:pointer; stroke:var(--bg-panel); stroke-width:1.5px; }
+.w-cell.hl{ stroke:var(--yellow); stroke-width:2.5px; }
+.w-cell-text{ font-family:'Poppins', sans-serif; font-size:11px; pointer-events:none; }
+.w-axis-hit{ cursor:pointer; }
+.w-axis-hit:hover text{ fill:var(--text); }
+.graph-tooltip .tt-list{ display:block; max-width:300px; color:var(--text); margin-top:2px; }
+.nb-controls{ display:flex; justify-content:center; align-items:center; gap:10px; margin:0 0 14px; flex-wrap:wrap; }
+.nb-controls label{ color:var(--text-dim); font-size:.85rem; }
+.nb-controls select{
+  background:var(--bg-panel-2); color:var(--text); border:1px solid var(--border);
+  border-radius:8px; padding:6px 10px; font-size:.9rem; font-family:inherit;
+}
+.nb-cols{ display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:14px; }
+.nb-col{ background:var(--bg-panel-2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; }
+.nb-col h5{ font-family:'Poppins', sans-serif; font-size:.82rem; margin:0 0 2px; color:var(--text); }
+.nb-share{ font-size:.78rem; color:var(--text-dim); margin-bottom:8px; }
+.nb-share strong{ color:var(--hotpink); }
+.nb-chips{ display:flex; flex-wrap:wrap; gap:5px; }
+.nb-chip{
+  font-size:.76rem; padding:2px 8px; border-radius:999px; border:1px solid; line-height:1.5;
+}
+.nb-chip.F{ color:var(--hotpink); border-color:var(--hotpink); background:rgba(255,46,156,.10); }
+.nb-chip.M{ color:var(--cyan); border-color:rgba(0,229,255,.6); background:rgba(0,229,255,.07); }
+.nb-chip.U{ color:var(--text-dim); border-color:var(--border); }
+.nb-chip small{ opacity:.7; margin-left:4px; }

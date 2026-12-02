@@ -7,6 +7,7 @@
 <meta name="description" content="Week 7: Louvain communities on the hyperlink network, LDA topics on word counts, and k-means on MiniLM sentence embeddings, all run on the same 303 Marvel pages. They mostly disagree, but the embeddings find a Captain America legacy cluster that the network splits up, because Captain America has no page in the network.">
 <link rel="stylesheet" href="../assets/css/style.css">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 
 <meta property="og:type" content="article">
 <meta property="og:title" content="Week 7 — The hero who isn't there | WebCrawl">
@@ -79,13 +80,24 @@
     </p>
 
     <figure>
+      <div class="degree-chart-card" id="w7Chart">
+        <p class="degree-chart-title">Links vs meaning: pages per cell</p>
+        <svg class="centrality-svg" id="w7HeatSvg" viewBox="0 0 820 470" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Heatmap of hyperlink communities against sentence-embedding clusters, interactive"></svg>
+        <p class="degree-chart-hint">Hover (or tap) a cell to list its pages, or a row or column label to see who is in that group.</p>
+        <p class="degree-chart-title" style="margin-top:22px;">Who agrees with whom, and with itself</p>
+        <svg class="centrality-svg" id="w7BarSvg" viewBox="0 0 820 262" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Normalised mutual information between groupings, interactive"></svg>
+        <p class="degree-chart-hint">Hover a bar to see exactly what was compared.</p>
+        <div id="w7Tooltip" class="graph-tooltip" hidden></div>
+      </div>
+      <noscript>
       <img src="../assets/img/fig_three_groupings.png" alt="Left: a heatmap with the nine hyperlink communities as rows and the seven sentence-embedding clusters as columns, giving the number of pages in each cell. The X-Men community puts 28 of its 44 pages into the X-Men embedding cluster, the Spider-Man community 25 of 40 into the Spider cluster, and all 9 Morituri go to one cluster. The highlighted Captain America legacy column has 18 pages spread over three communities and the isolates. Right: horizontal bars of normalised mutual information. Seed-to-seed stability is 0.71 for Louvain, 0.49 for k-means on embeddings and 0.22 for LDA. Links against embeddings agree at 0.27, links against words at 0.12, words against embeddings at 0.12, with shuffled labels at 0.04.">
+      </noscript>
       <figcaption>
-        Left: each Louvain community (rows) against each embedding cluster
+        Top: each Louvain community (rows) against each embedding cluster
         (columns); numbers are page counts. The outlined column is the
-        Captain America legacy cluster. Right: agreement measured as
-        normalised mutual information. The top three bars compare a method
-        with itself after changing only the random seed; the bottom three
+        Captain America legacy cluster. Bottom: agreement measured as
+        normalised mutual information. The first three bars compare a method
+        with itself after changing only the random seed; the last three
         compare methods with each other.
       </figcaption>
     </figure>
@@ -212,6 +224,150 @@
     <span>02805 Social Graphs &amp; Interactions, DTU — Week 7</span>
   </div>
 </footer>
+
+<script>
+(function () {
+  const card = document.getElementById("w7Chart");
+  const tooltip = document.getElementById("w7Tooltip");
+  const C = { pink: "#ff2e9c", cyan: "#00e5ff", yellow: "#ffe14d", text: "#fdf1fb", dim: "#cba8c9", grid: "#3a1f3f" };
+  const short = n => n.replace(/ \((character|Marvel Comics|comics)\)$/, "");
+
+  fetch("../assets/data/week7_data.json").then(r => r.json()).then(data => { drawHeat(data); drawBars(data); })
+    .catch(err => {
+      console.error(err);
+      card.innerHTML = "<p style='color:var(--text-dim);font-size:.85rem;margin:0 0 12px;'>Couldn't load the interactive chart &mdash; showing the static version instead.</p>" +
+        "<img src='../assets/img/fig_three_groupings.png' style='max-width:100%;border-radius:14px;border:1px solid var(--border);' alt='Hyperlink communities against embedding clusters, and agreement between groupings.'>";
+    });
+
+  function tt(ev, parts) {
+    tooltip.hidden = false; tooltip.innerHTML = "";
+    parts.forEach((p, i) => {
+      const el = document.createElement(p.strong ? "strong" : "span");
+      el.textContent = p.text;
+      if (p.dim) el.style.color = "var(--text-dim)";
+      if (p.list) el.className = "tt-list";
+      tooltip.appendChild(el);
+      if (i < parts.length - 1 && !p.list) tooltip.appendChild(document.createElement("br"));
+    });
+    move(ev);
+  }
+  function move(ev) {
+    const r = card.getBoundingClientRect();
+    let x = ev.clientX - r.left + 14;
+    if (x > r.width - 320) x = ev.clientX - r.left - 330;
+    tooltip.style.left = Math.max(4, x) + "px";
+    tooltip.style.top = (ev.clientY - r.top + 10) + "px";
+  }
+  const hide = () => { tooltip.hidden = true; };
+
+  // ---- heatmap: link communities x embedding clusters ----
+  function drawHeat(data) {
+    const svg = d3.select("#w7HeatSvg"); svg.selectAll("*").remove();
+    const M = { top: 8, right: 10, bottom: 62, left: 250 };
+    const W = 820 - M.left - M.right, H = 470 - M.top - M.bottom;
+    const g = svg.append("g").attr("transform", `translate(${M.left},${M.top})`);
+    const x = d3.scaleBand().domain(d3.range(data.cols.length)).range([0, W]).padding(0.04);
+    const y = d3.scaleBand().domain(d3.range(data.rows.length)).range([0, H]).padding(0.06);
+    const maxN = d3.max(data.cells, c => c.pages.length);
+    const color = d3.scaleLinear().domain([0, maxN * 0.25, maxN * 0.6, maxN]).range(["#2a0c30", "#7a1a6a", C.pink, C.yellow]);
+
+    g.selectAll(".bg").data(d3.cross(d3.range(data.rows.length), d3.range(data.cols.length))).join("rect")
+      .attr("x", d => x(d[1])).attr("y", d => y(d[0])).attr("width", x.bandwidth()).attr("height", y.bandwidth())
+      .attr("fill", "#17051c").attr("rx", 3);
+
+    const cells = g.selectAll(".w-cell").data(data.cells).join("rect").attr("class", "w-cell")
+      .attr("x", d => x(d.c)).attr("y", d => y(d.r)).attr("width", x.bandwidth()).attr("height", y.bandwidth())
+      .attr("rx", 3).attr("fill", d => color(d.pages.length));
+    g.selectAll(".w-cell-text").data(data.cells).join("text").attr("class", "w-cell-text")
+      .attr("x", d => x(d.c) + x.bandwidth() / 2).attr("y", d => y(d.r) + y.bandwidth() / 2 + 4).attr("text-anchor", "middle")
+      .attr("fill", d => d.pages.length > maxN * 0.55 ? "#120014" : C.text).text(d => d.pages.length);
+    cells.on("mouseenter click", (ev, d) => {
+        cells.classed("hl", c => c === d);
+        tt(ev, [
+          { text: `${d.pages.length} page${d.pages.length > 1 ? "s" : ""}`, strong: true },
+          { text: `link community: ${data.rows[d.r].label}`, dim: true },
+          { text: `embedding cluster: ${data.cols[d.c].label}`, dim: true },
+          { text: d.pages.map(short).join(", "), list: true },
+        ]);
+      })
+      .on("mousemove", move).on("mouseleave", () => { hide(); cells.classed("hl", false); });
+
+    // outline the Captain America legacy column (last cluster)
+    const cap = data.cols.length - 1;
+    g.append("rect").attr("x", x(cap) - 2).attr("y", -3).attr("width", x.bandwidth() + 4).attr("height", H + 6)
+      .attr("fill", "none").attr("stroke", C.cyan).attr("stroke-width", 2).attr("rx", 4).style("pointer-events", "none");
+
+    const rl = g.selectAll(".rl").data(data.rows).join("g").attr("class", "w-axis-hit")
+      .attr("transform", (d, i) => `translate(-8,${y(i) + y.bandwidth() / 2})`);
+    rl.append("rect").attr("x", -238).attr("y", -y.bandwidth() / 2).attr("width", 240).attr("height", y.bandwidth()).attr("fill", "transparent");
+    rl.append("text").attr("class", "degree-axislabel").attr("text-anchor", "end").attr("dy", 4).style("font-size", "11px")
+      .text(d => `${d.label}  (${d.n})`);
+    rl.on("mouseenter click", (ev, d) => {
+        const i = data.rows.indexOf(d); cells.classed("hl", c => c.r === i);
+        tt(ev, [{ text: `Link community: ${d.label}`, strong: true }, { text: `${d.n} pages; best-connected:`, dim: true },
+                { text: d.hubs.map(short).join(", "), list: true }]);
+      })
+      .on("mousemove", move).on("mouseleave", () => { hide(); cells.classed("hl", false); });
+
+    const cl = g.selectAll(".cl").data(data.cols).join("g").attr("class", "w-axis-hit")
+      .attr("transform", (d, i) => `translate(${x(i) + x.bandwidth() / 2},${H + 14})`);
+    cl.append("rect").attr("x", -x.bandwidth() / 2).attr("y", -10).attr("width", x.bandwidth()).attr("height", 46).attr("fill", "transparent");
+    cl.each(function (d) {
+      const words = d.label.split(" "), mid = Math.ceil(words.length / 2);
+      const lines = words.length > 1 ? [words.slice(0, mid).join(" "), words.slice(mid).join(" ")] : [d.label];
+      lines.concat([`(${d.n})`]).forEach((t, j) => d3.select(this).append("text").attr("class", "degree-axislabel")
+        .attr("text-anchor", "middle").attr("y", j * 12).style("font-size", "10.5px").text(t));
+    });
+    cl.on("mouseenter click", (ev, d) => {
+        const i = data.cols.indexOf(d); cells.classed("hl", c => c.c === i);
+        tt(ev, [{ text: `Embedding cluster: ${d.label}`, strong: true },
+                { text: `${d.n} pages, ${Math.round(d.female * 100)}% about women; closest to the centre:`, dim: true },
+                { text: d.central.map(short).join(", "), list: true }]);
+      })
+      .on("mousemove", move).on("mouseleave", () => { hide(); cells.classed("hl", false); });
+
+    svg.append("text").attr("class", "degree-axislabel").attr("x", M.left + W / 2).attr("y", 466).attr("text-anchor", "middle")
+      .text("sentence-embedding cluster (k-means, k = 7)");
+    svg.append("text").attr("class", "degree-axislabel").attr("x", 10).attr("y", 466).text("rows: hyperlink community (Louvain)");
+  }
+
+  // ---- NMI bars ----
+  function drawBars(data) {
+    const svg = d3.select("#w7BarSvg"); svg.selectAll("*").remove();
+    const M = { top: 18, right: 60, bottom: 34, left: 250 };
+    const W = 820 - M.left - M.right, H = 262 - M.top - M.bottom;
+    const g = svg.append("g").attr("transform", `translate(${M.left},${M.top})`);
+    const bars = data.bars;
+    const y = d3.scaleBand().domain(d3.range(bars.length)).range([0, H]).padding(0.25);
+    const x = d3.scaleLinear().domain([0, 1]).range([0, W]);
+    g.append("g").selectAll("line").data(x.ticks(5)).join("line")
+      .attr("x1", d => x(d)).attr("x2", d => x(d)).attr("y1", 0).attr("y2", H).attr("stroke", C.grid).attr("stroke-width", .5);
+    g.append("g").attr("class", "degree-axis").attr("transform", `translate(0,${H})`).call(d3.axisBottom(x).ticks(5).tickSizeOuter(0));
+    g.append("text").attr("class", "degree-axislabel").attr("x", W / 2).attr("y", H + 30).attr("text-anchor", "middle")
+      .text("normalised mutual information (1 = identical grouping)");
+    const cols = [C.cyan, C.yellow, C.pink, C.dim, C.dim, C.dim];
+    const sep = (y(2) + y.bandwidth() + y(3)) / 2;
+    g.append("line").attr("x1", -240).attr("x2", W).attr("y1", sep).attr("y2", sep).attr("stroke", C.grid).attr("stroke-width", 1);
+    const grp = g.selectAll(".b").data(bars).join("g");
+    grp.append("rect").attr("class", "w-bar").attr("x", 0).attr("y", (d, i) => y(i)).attr("height", y.bandwidth())
+      .attr("width", d => x(d.value)).attr("fill", (d, i) => cols[i]).attr("rx", 2);
+    grp.append("text").attr("class", "degree-axislabel").style("fill", C.text).attr("x", d => x(d.value) + 6)
+      .attr("y", (d, i) => y(i) + y.bandwidth() / 2 + 4).text(d => d.value.toFixed(2));
+    grp.append("text").attr("class", "degree-axislabel").attr("text-anchor", "end").attr("x", -10).style("font-size", "11px")
+      .attr("y", (d, i) => y(i) + y.bandwidth() / 2 + 4).text(d => (d.group === "self" ? "new seed: " : "") + d.label);
+    g.append("line").attr("x1", x(data.shuffled)).attr("x2", x(data.shuffled)).attr("y1", 0).attr("y2", H)
+      .attr("stroke", C.text).attr("stroke-dasharray", "2 3");
+    g.append("text").attr("class", "degree-axislabel").attr("x", x(data.shuffled) + 4).attr("y", -6).text("shuffled labels");
+    grp.append("rect").attr("class", "w-hit").attr("x", -240).attr("width", W + 240).attr("y", (d, i) => y(i) - 3).attr("height", y.bandwidth() + 6)
+      .on("mouseenter click", (ev, d) => {
+        grp.selectAll(".w-bar").classed("dim", b => b !== d);
+        tt(ev, [{ text: `${d.label}: NMI ${d.value.toFixed(2)}`, strong: true }, { text: d.desc, list: true },
+                { text: d.group === "self" ? "Same method run twice; only the random seed changed." : `Shuffled labels give ${data.shuffled.toFixed(2)}.`, dim: true }]);
+      })
+      .on("mousemove", move).on("mouseleave", () => { hide(); grp.selectAll(".w-bar").classed("dim", false); });
+  }
+})();
+</script>
 
 </body>
 </html>
